@@ -40,14 +40,14 @@ type MobileVersionProps = {
 
 const mobileDashboardTabs = [
   { to: "/home", label: "Home", icon: "solar:home-2-bold" },
-  {
-    to: "/dashboard/discovery",
-    label: "Organization",
-    icon: "vadivam:network",
-  },
+  // {
+  //   to: "/dashboard/discovery",
+  //   label: "Organization",
+  //   icon: "vadivam:network",
+  // },
   { to: "/dashboard/feeds", label: "Feeds", icon: "solar:feed-linear" },
   { to: "/dashboard/messages", label: "Messages", icon: "mage:message-round" },
-  { to: "/dashboard/saveds", label: "Saved", icon: "reicon:save" },
+  // { to: "/dashboard/saveds", label: "Saved", icon: "reicon:save" },
 ];
 
 const MobileVersion = ({
@@ -168,8 +168,18 @@ const MobileVersion = ({
           </p>
         </div>
         <div className="w-1/2 flex items-center justify-end gap-1 pr-2">
-          <div className="w-10 h-10 rounded-full bg-amber-500"></div>
-          <div className="w-10 h-10 rounded-full bg-[#010158]"></div>
+          <div className="w-10 h-10 rounded-full bg-amber-500 flex items-center justify-center">
+            <Icon
+              icon="mdi:advertisements-off"
+              className="text-xl w-[75%] h-[75%] text-white"
+            />
+          </div>
+          <div className="w-10 h-10 rounded-full bg-[#010158] flex items-center justify-center">
+            <Icon
+              icon="griddy-icons:notification-new"
+              className="text-xl w-[75%] h-[75%] text-white"
+            />
+          </div>
           <div
             ref={profileMenuRef}
             className="relative z-50 flex h-10 w-10 items-center justify-center rounded-full bg-[#010158]"
@@ -328,9 +338,7 @@ const MobileVersion = ({
         <>
           <section className="mt-4 rounded-2xl bg-[#010158] p-5 text-white shadow-sm">
             <p className="text-sm text-white/75">
-              {user?.role === "admin"
-                ? "Platform overview"
-                : "Your practice"}
+              {user?.role === "admin" ? "Platform overview" : "Your practice"}
             </p>
             <h1 className="mt-1 text-xl font-extrabold">
               Welcome, {user?.fullName ?? "back"}
@@ -375,10 +383,7 @@ const MobileVersion = ({
             {pendingAppointments.length ? (
               <div className="mt-2 space-y-2">
                 {pendingAppointments.slice(0, 3).map((booking) => (
-                  <div
-                    key={booking.id}
-                    className="rounded-xl bg-[#F0EFFC] p-3"
-                  >
+                  <div key={booking.id} className="rounded-xl bg-[#F0EFFC] p-3">
                     <p className="truncate text-sm font-bold text-[#0A0332]">
                       {user?.role === "counsellor"
                         ? booking.clientName
@@ -536,7 +541,9 @@ const MobileVersion = ({
                       )}
                       alt={`${name} profile picture`}
                     />
-                    <AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>
+                      {name.slice(0, 2).toUpperCase()}
+                    </AvatarFallback>
                   </Avatar>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-[#0A0332]">

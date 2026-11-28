@@ -83,6 +83,7 @@ export async function sendMessage(pool, input) {
       attachmentSize,
     ],
   );
+  await pool.query("UPDATE conversation_members SET inbox_state = 'accepted' WHERE conversation_id = $1 AND user_id = $2 AND inbox_state <> 'accepted'", [conversationId, senderId]);
   return rows[0];
 }
 

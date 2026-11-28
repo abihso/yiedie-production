@@ -1,0 +1,3 @@
+ALTER TABLE "conversation_members" ADD COLUMN "inbox_state" text DEFAULT 'accepted' NOT NULL;--> statement-breakpoint
+ALTER TABLE "conversation_members" ADD COLUMN "last_read_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "conversation_members" ADD CONSTRAINT "conversation_members_inbox_state_check" CHECK ("conversation_members"."inbox_state" in ('pending', 'accepted', 'dismissed'));

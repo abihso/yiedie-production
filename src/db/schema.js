@@ -157,6 +157,8 @@ export const conversationMembers = pgTable(
       .notNull()
       .references(() => users.id),
     role: text("role").notNull(),
+    inboxState: text("inbox_state").notNull().default("accepted"),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }),
     joinedAt: timestamp("joined_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -164,6 +166,7 @@ export const conversationMembers = pgTable(
   (table) => [
     primaryKey({ columns: [table.conversationId, table.userId] }),
     index("conversation_members_user").on(table.userId),
+    check("conversation_members_inbox_state_check", sql`${table.inboxState} in ('pending', 'accepted', 'dismissed')`),
     check(
       "conversation_members_role_check",
       sql`${table.role} in ('owner', 'member')`,

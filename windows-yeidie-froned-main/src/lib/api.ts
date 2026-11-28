@@ -67,7 +67,21 @@ export type ConversationMember = {
   membershipRole: string;
 };
 
+export type ChatMessage = {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  attachmentName?: string | null;
+  attachmentUrl?: string | null;
+  attachmentMime?: string | null;
+  attachmentSize?: number | null;
+  reactions?: { emoji: string; userId: string }[];
+};
+
 export type LatestMessage = {
+  attachmentName?: string | null;
   id: string;
   conversationId: string;
   senderId: string;
@@ -83,6 +97,8 @@ export type Conversation = {
   createdAt: string;
   members: ConversationMember[];
   latestMessage: LatestMessage | null;
+  inboxState?: "pending" | "accepted" | "dismissed";
+  unreadCount?: number;
 };
 
 export type CallRoom = {
@@ -313,8 +329,38 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ slotId, note }),
     }),
-  conversations: () =>
-    request<{ conversations: Conversation[] }>("/conversations"),
+  conversations: (offset = 0, limit = 100) =>
+    request<{ conversations: Conversation[] }>(`/conversations?offset=${offset}&limit=${limit}`),
+  following: (userId: string, offset = 0) =>
+    request<{ users: User[] }>(`/users/${encodeURIComponent(userId)}/following?limit=100&offset=${offset}`),
+  directConversation: (memberId: string) =>
+    request<{ conversation: Conversation }>("/conversations", {
+      method: "POST", body: JSON.stringify({ kind: "direct", memberIds: [memberId] }),
+    }),
+  updateInbox: (id: string, state: "accepted" | "dismissed") =>
+    request<{ inboxState: Conversation["inboxState"] }>(`/conversations/${encodeURIComponent(id)}/inbox`, {
+      method: "PATCH", body: JSON.stringify({ state }),
+    }),
+  readConversation: (id: string, messageId: string) =>
+    request<void>(`/conversations/${encodeURIComponent(id)}/read`, {
+      method: "POST", body: JSON.stringify({ messageId }),
+    }),
+  messages: (id: string, before?: string) =>
+    request<{ messages: ChatMessage[] }>(`/conversations/${encodeURIComponent(id)}/messages?limit=50${before ? `&before=${encodeURIComponent(before)}` : ""}`),
+  sendMessage: (id: string, body: string, file?: File) => {
+    if (file) {
+      const form = new FormData();
+      form.append("body", body);
+      form.append("file", file);
+      return request<{ message: ChatMessage }>(`/conversations/${encodeURIComponent(id)}/messages/attachment`, { method: "POST", body: form });
+    }
+    return request<{ message: ChatMessage }>(`/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: JSON.stringify({ body }) });
+  },
+  reactToMessage: (id: string, messageId: string, emoji: string) =>
+    request<{ active: boolean; userId: string; emoji: string }>(`/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/reactions`, {
+      method: "POST", body: JSON.stringify({ emoji }),
+    }),
+  callHistory: (offset = 0) => request<{ calls: CallRoom[] }>(`/calls?limit=50&offset=${offset}`),
   createGroup: (title: string, memberIds: string[]) =>
     request<{ conversation: Conversation }>("/conversations", {
       method: "POST",

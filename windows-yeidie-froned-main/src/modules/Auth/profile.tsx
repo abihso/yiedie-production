@@ -6,6 +6,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, normalizeMediaUrl, type User } from "../../lib/api";
 import { PasswordInput } from "../../components/password-input";
+import { MobileBottomNav } from "../../components/mobile-bottom-nav";
 
 type ProfileDraft = {
   firstName: string;
@@ -33,7 +34,7 @@ function toDraft(user: User): ProfileDraft {
 }
 
 const fieldClassName =
-  "mt-1 w-full rounded-lg border px-1 py-3 text-[10px] font-normal text-[#7A7B7B] disabled:bg-gray-50 disabled:opacity-70";
+  "mt-1 w-full min-w-0 rounded-lg border px-3 py-3 text-base font-normal text-[#7A7B7B] disabled:bg-gray-50 disabled:opacity-70 md:px-1 md:text-[10px]";
 
 function Profile() {
   const [user, setUser] = useState<User | null>(null);
@@ -225,14 +226,14 @@ function Profile() {
     : "";
 
   return (
-    <div className="min-h-screen relative flex justify-center py-8">
-      <div className="w-[80%] grid grid-cols-12 gap-4 items-stretch">
-        <div className="col-span-2 border rounded-3xl p-4 flex flex-col justify-between h-full shadow-sm bg-white">
-          <div className="flex flex-col gap-5">
+    <div className="relative flex min-h-screen justify-center px-4 pt-4 pb-24 sm:px-6 sm:pt-8 md:px-0 md:pb-8">
+      <div className="grid w-full max-w-7xl grid-cols-12 items-start gap-4 lg:w-[80%]">
+        <div className="col-span-12 flex h-full flex-row flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-3 shadow-sm md:col-span-2 md:flex-col md:items-stretch md:justify-between md:rounded-3xl md:p-4">
+          <div className="flex flex-row flex-wrap gap-2 md:flex-col md:gap-5">
             <button
               type="button"
               onClick={() => setActiveSection("profile")}
-              className={`text-left text-xs font-bold w-fit px-2 py-1 rounded-lg ${activeSection === "profile" ? "text-[#2F88FF] bg-[#f8eede60]" : "text-[#7A7B7B]"}`}
+              className={`w-fit rounded-lg px-3 py-2 text-left text-xs font-bold ${activeSection === "profile" ? "bg-[#f8eede60] text-[#2F88FF]" : "text-[#7A7B7B]"}`}
             >
               My Profile
             </button>
@@ -243,15 +244,10 @@ function Profile() {
                 setSecurityError("");
                 setSecuritySuccess("");
               }}
-              className={`text-left text-xs font-bold w-fit px-2 py-1 rounded-lg ${activeSection === "security" ? "text-[#2F88FF] bg-[#f8eede60]" : "text-[#7A7B7B]"}`}
+              className={`w-fit rounded-lg px-3 py-2 text-left text-xs font-bold ${activeSection === "security" ? "bg-[#f8eede60] text-[#2F88FF]" : "text-[#7A7B7B]"}`}
             >
               Security
             </button>
-            <p className="text-xs font-bold text-[#7A7B7B]">Notification</p>
-            <p className="text-xs font-bold text-[#7A7B7B]">
-              Group and Members
-            </p>
-            <p className="text-xs font-bold text-[#7A7B7B]">Billing</p>
           </div>
           <button
             type="button"
@@ -262,18 +258,18 @@ function Profile() {
               setDeleteError("");
               setDeleteDialogOpen(true);
             }}
-            className="text-left text-xs font-bold text-red-600 disabled:opacity-50"
+            className="rounded-lg px-2 py-2 text-left text-xs font-bold text-red-600 disabled:opacity-50 md:px-0"
           >
             Delete Account
           </button>
         </div>
 
-        <div className="col-span-10 font-extrabold flex flex-col justify-between h-full">
+        <div className="col-span-12 flex h-full flex-col justify-between font-extrabold md:col-span-10">
           <div>
             <div className="flex justify-between items-center">
-              <p>{activeSection === "security" ? "Security" : "My Profile"}</p>
+              <p className="text-lg sm:text-xl">{activeSection === "security" ? "Security" : "My Profile"}</p>
               {activeSection === "profile" && user && !editing && (
-                <Button type="button" onClick={beginEditing}>
+                <Button type="button" onClick={beginEditing} className="min-h-10">
                   Edit <Edit className="h-3 w-3" />
                 </Button>
               )}
@@ -285,9 +281,9 @@ function Profile() {
               </p>
             )}
 
-            <div className="h-24 flex gap-2 items-center px-7 rounded-2xl mt-4 border border-[#D5E7FF] bg-[#EBF3FF] shadow-sm">
+            <div className="mt-4 flex min-h-24 items-center gap-3 rounded-2xl border border-[#D5E7FF] bg-[#EBF3FF] px-4 py-3 shadow-sm sm:px-7">
               <div className="relative">
-                <Avatar className="h-18 w-18 shrink-0">
+                <Avatar className="h-16 w-16 shrink-0 sm:h-18 sm:w-18">
                   <AvatarImage
                     src={avatarPreview || normalizeMediaUrl(user?.avatarUrl)}
                     alt="Profile picture"
@@ -317,14 +313,14 @@ function Profile() {
                   tabIndex={-1}
                 />
               </div>
-              <div className="h-full pt-3 min-w-0">
-                <p className="font-bold truncate">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold sm:text-base">
                   {loading ? "Loading profile..." : user?.fullName || "User"}
                 </p>
-                <p className="text-[10px] font-bold text-[#7A7B7B] truncate">
+                <p className="truncate text-xs font-bold text-[#7A7B7B]">
                   {user?.email ?? ""}
                 </p>
-                <p className="text-[10px] font-bold text-[#7A7B7B]">
+                <p className="text-xs font-bold text-[#7A7B7B]">
                   {roleLabel}
                 </p>
               </div>
@@ -332,9 +328,9 @@ function Profile() {
 
             {activeSection === "profile" ? (
               <form onSubmit={saveProfile}>
-                <div className="p-4 border rounded-2xl mt-4 shadow-sm bg-white">
-                  <div className="flex justify-between items-center mt-4">
-                    <p>Personal Information</p>
+                <div className="mt-4 rounded-2xl border bg-white p-3 shadow-sm sm:p-4">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-3 sm:mt-4">
+                    <p className="text-base">Personal Information</p>
                     {editing && (
                       <div className="flex gap-2">
                         <Button
@@ -356,8 +352,8 @@ function Profile() {
                       </div>
                     )}
                   </div>
-                  <div className="grid grid-cols-12 gap-4 mt-4">
-                    <label className="col-span-4 text-[10px] font-bold text-[#7A7B7B]">
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-4">
+                    <label className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-4 sm:text-[10px]">
                       First Name
                       <input
                         required
@@ -369,7 +365,7 @@ function Profile() {
                         className={fieldClassName}
                       />
                     </label>
-                    <label className="col-span-4 text-[10px] font-bold text-[#7A7B7B]">
+                    <label className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-4 sm:text-[10px]">
                       Middle Name
                       <input
                         value={draft.middleName}
@@ -380,7 +376,7 @@ function Profile() {
                         className={fieldClassName}
                       />
                     </label>
-                    <label className="col-span-4 text-[10px] font-bold text-[#7A7B7B]">
+                    <label className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-4 sm:text-[10px]">
                       Last Name
                       <input
                         value={draft.lastName}
@@ -393,8 +389,8 @@ function Profile() {
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-12 gap-4 mt-4">
-                    <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-4">
+                    <label className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-6 sm:text-[10px]">
                       Date of birth
                       <input
                         disabled
@@ -402,7 +398,7 @@ function Profile() {
                         className={fieldClassName}
                       />
                     </label>
-                    <label className="col-span-3 text-[10px] font-bold text-[#7A7B7B]">
+                    <label className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-3 sm:text-[10px]">
                       Phone Number
                       <input
                         disabled
@@ -410,7 +406,7 @@ function Profile() {
                         className={fieldClassName}
                       />
                     </label>
-                    <label className="col-span-3 text-[10px] font-bold text-[#7A7B7B]">
+                    <label className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-3 sm:text-[10px]">
                       Other Number
                       <input
                         disabled
@@ -420,8 +416,8 @@ function Profile() {
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-12 gap-4 mt-4">
-                    <label className="col-span-12 text-[10px] font-bold text-[#7A7B7B]">
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-4">
+                    <label className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-12 sm:text-[10px]">
                       Email
                       <input
                         type="email"
@@ -442,115 +438,17 @@ function Profile() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-12 gap-4 mt-4">
-                  <div className="col-span-6 border rounded-2xl p-4 shadow-sm bg-white">
-                    <div className="flex justify-between items-center">
-                      <p>Personal Address</p>
-                      <Button
-                        type="button"
-                        disabled
-                        className="text-xs font-bold flex items-center gap-1 text-[#2F88FF]"
-                      >
-                        Edit <Edit className="h-3 w-3" />
-                      </Button>
-                    </div>
-                    <div className="grid grid-cols-12 gap-4 mt-2">
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        Country
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        City/State
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                    </div>
-                    <div className="grid grid-cols-12 gap-4 mt-4">
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        Address 1
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        Address 2
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="col-span-6 border rounded-2xl p-4 shadow-sm bg-white">
-                    <div className="flex justify-between items-center">
-                      <p>Parent / Guardian</p>
-                      <Button
-                        type="button"
-                        disabled
-                        className="text-xs font-bold flex items-center gap-1 text-[#2F88FF]"
-                      >
-                        Edit <Edit className="h-3 w-3" />
-                      </Button>
-                    </div>
-                    <div className="grid grid-cols-12 gap-4 mt-2">
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        Name
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        Relationship
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                    </div>
-                    <div className="grid grid-cols-12 gap-4 mt-4">
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        Phone Number
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                      <label className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
-                        Other Number
-                        <input
-                          disabled
-                          placeholder="Not available"
-                          className={fieldClassName}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
+                
               </form>
             ) : (
-              <section className="p-4 border rounded-2xl mt-4 shadow-sm bg-white">
-                <h2 className="font-bold">Change Password</h2>
+              <section className="mt-4 rounded-2xl border bg-white p-3 shadow-sm sm:p-4">
+                <h2 className="text-base font-bold">Change Password</h2>
                 <p className="mt-1 text-xs font-normal text-[#7A7B7B]">
                   Enter your current password and choose a new one.
                 </p>
                 <form onSubmit={changePassword} className="mt-4">
-                  <div className="grid grid-cols-12 gap-4">
-                    <div className="col-span-12 text-[10px] font-bold text-[#7A7B7B]">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:gap-4">
+                    <div className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-12 sm:text-[10px]">
                       <label htmlFor="change-current-password">
                         Current Password
                       </label>
@@ -566,7 +464,7 @@ function Profile() {
                         className={fieldClassName}
                       />
                     </div>
-                    <div className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
+                    <div className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-6 sm:text-[10px]">
                       <label htmlFor="change-new-password">New Password</label>
                       <PasswordInput
                         id="change-new-password"
@@ -580,7 +478,7 @@ function Profile() {
                         className={fieldClassName}
                       />
                     </div>
-                    <div className="col-span-6 text-[10px] font-bold text-[#7A7B7B]">
+                    <div className="col-span-1 text-xs font-bold text-[#7A7B7B] sm:col-span-6 sm:text-[10px]">
                       <label htmlFor="change-confirm-password">
                         Confirm New Password
                       </label>
@@ -627,12 +525,12 @@ function Profile() {
       </div>
 
       {deleteDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-account-title"
-            className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-2xl"
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 id="delete-account-title" className="font-bold text-red-700">
               Delete Account
@@ -696,6 +594,7 @@ function Profile() {
           </section>
         </div>
       )}
+      <MobileBottomNav />
     </div>
   );
 }

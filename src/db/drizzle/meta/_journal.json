@@ -43,6 +43,13 @@
       "when": 1790687234752,
       "tag": "0005_modern_titania",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795895932024,
+      "tag": "0006_absent_butterfly",
+      "breakpoints": true
     }
   ]
 }

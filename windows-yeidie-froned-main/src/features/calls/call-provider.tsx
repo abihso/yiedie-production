@@ -196,6 +196,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [roomInvitation, setRoomInvitation] = useState<{ callId: string; room: string } | null>(null);
   const acceptRef = useRef<(call: AcceptedCall) => void>(() => {});
   const syncRef = useRef<() => Promise<void>>(async () => {});
 
@@ -217,6 +218,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setActing(false);
       setActionError("");
       setNotice("");
+      setRoomInvitation(null);
       setAuthVersion((version) => version + 1);
     };
     window.addEventListener("yiedie:session-change", changed);
@@ -396,11 +398,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
             const callId = payload.callId ?? payload.call?.id;
             if (!callId || disposed) return;
             const room = payload.call?.bookingId ? "session" : "groups-call";
-            navigateRef.current(
-              `/callroom/${room}?callId=${encodeURIComponent(callId)}`,
-            );
+            setRoomInvitation({ callId, room });
           },
         );
+        nextSocket.on("call:ended", ({ callId }: { callId: string }) => {
+          setRoomInvitation((current) => current?.callId === callId ? null : current);
+        });
         nextSocket.on("call:accepted", accepted);
         nextSocket.on("call:rejected", (invitation: CallInvitation) => {
           settled(invitation.requestId);
@@ -580,6 +583,20 @@ export function CallProvider({ children }: { children: ReactNode }) {
             void decide(pending.incoming ? "reject" : "cancel");
           }}
         />
+      )}
+      {roomInvitation && !invitation && !location.pathname.startsWith("/callroom/") && (
+        <div role="dialog" aria-label="Call invitation" className="fixed inset-x-4 bottom-24 z-[80] mx-auto max-w-sm rounded-2xl border border-[#ACA9FF] bg-white p-5 text-[#0A0332] shadow-xl">
+          <h2 className="font-semibold">{roomInvitation.room === "session" ? "Session" : "Group"} call invitation</h2>
+          <p className="mt-2 text-sm">A call is ready. Join when you are ready to use your microphone.</p>
+          <div className="mt-4 flex gap-3">
+            <button type="button" disabled={!connected || starting} className="rounded-xl bg-[#1900FF] px-4 py-2 font-semibold text-white disabled:opacity-40" onClick={() => {
+              const target = roomInvitation;
+              setRoomInvitation(null);
+              navigate(`/callroom/${target.room}?callId=${encodeURIComponent(target.callId)}`);
+            }}>Join call</button>
+            <button type="button" className="rounded-xl px-4 py-2" onClick={() => setRoomInvitation(null)}>Dismiss</button>
+          </div>
+        </div>
       )}
       {notice && !invitation && (
         <div

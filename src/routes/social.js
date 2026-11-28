@@ -587,12 +587,22 @@ export function socialRoutes({ pool, io, uploadStorage }) {
            FROM unnest($3::uuid[]) AS member_id`,
           [result.id, userId, members],
         );
+        if (input.kind === "direct") {
+          await client.query(`UPDATE conversation_members SET inbox_state = 'pending'
+            WHERE conversation_id = $1 AND user_id <> $2
+              AND NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = user_id AND following_id = $2)`,
+          [result.id, userId]);
+        }
         return { conversation: result, created: true };
       },
     );
 
     const members = await conversationMembers(pool, conversation.id);
-    const result = { ...conversation, members };
+    const { rows: [membership] } = await pool.query(
+      'SELECT inbox_state AS "inboxState" FROM conversation_members WHERE conversation_id = $1 AND user_id = $2',
+      [conversation.id, userId],
+    );
+    const result = { ...conversation, members, ...membership };
     if (created)
       io.to(members.map(({ id }) => `user:${id}`)).emit(
         "conversation:new",
@@ -605,6 +615,9 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     const { limit, offset } = pagination(req.query);
     const { rows } = await pool.query(
       `SELECT c.id, c.kind, c.title, c.created_by AS "createdBy", c.created_at AS "createdAt",
+              mine.inbox_state AS "inboxState",
+              (SELECT count(*)::integer FROM messages unread WHERE unread.conversation_id = c.id
+                AND unread.sender_id <> $1 AND unread.created_at > COALESCE(mine.last_read_at, '-infinity'::timestamptz)) AS "unreadCount",
               (SELECT json_agg(json_build_object(
                   'id', u.id, 'fullName', u.full_name, 'role', u.role,
                   'avatarUrl', u.avatar_url,
@@ -614,12 +627,12 @@ export function socialRoutes({ pool, io, uploadStorage }) {
                 WHERE cm.conversation_id = c.id) AS members,
               CASE WHEN latest.id IS NULL THEN NULL ELSE json_build_object(
                 'id', latest.id, 'conversationId', c.id, 'senderId', latest.sender_id,
-                'body', latest.body, 'createdAt', latest.created_at
+                'body', latest.body, 'createdAt', latest.created_at, 'attachmentName', latest.attachment_name
               ) END AS "latestMessage"
          FROM conversations c
          JOIN conversation_members mine ON mine.conversation_id = c.id AND mine.user_id = $1
          LEFT JOIN LATERAL (
-           SELECT id, sender_id, body, created_at FROM messages
+           SELECT id, sender_id, body, created_at, attachment_name FROM messages
             WHERE conversation_id = c.id ORDER BY created_at DESC, id DESC LIMIT 1
          ) latest ON true
         ORDER BY COALESCE(latest.created_at, c.created_at) DESC, c.id
@@ -627,6 +640,27 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       [req.user.id, limit, offset],
     );
     res.json({ conversations: rows, limit, offset });
+  });
+
+  router.patch("/conversations/:id/inbox", async (req, res) => {
+    const conversationId = uuid(req.params.id);
+    const { state } = validate(Joi.object({ state: Joi.string().valid("accepted", "dismissed").required() }), req.body);
+    await assertConversationMember(pool, conversationId, req.user.id);
+    await pool.query('UPDATE conversation_members SET inbox_state = $3 WHERE conversation_id = $1 AND user_id = $2',
+      [conversationId, req.user.id, state]);
+    io.to(`user:${req.user.id}`).emit("conversation:updated", { id: conversationId });
+    res.json({ inboxState: state });
+  });
+
+  router.post("/conversations/:id/read", async (req, res) => {
+    const conversationId = uuid(req.params.id);
+    const { messageId } = validate(Joi.object({ messageId: Joi.string().uuid().required() }), req.body);
+    await assertConversationMember(pool, conversationId, req.user.id);
+    await pool.query(`UPDATE conversation_members SET last_read_at = GREATEST(last_read_at,
+      (SELECT created_at FROM messages WHERE id = $3 AND conversation_id = $1))
+      WHERE conversation_id = $1 AND user_id = $2`, [conversationId, req.user.id, messageId]);
+    io.to(`user:${req.user.id}`).emit("conversation:updated", { id: conversationId });
+    res.status(204).send();
   });
 
   router.patch("/conversations/:id", async (req, res) => {
@@ -644,6 +678,8 @@ export function socialRoutes({ pool, io, uploadStorage }) {
         RETURNING id, kind, title, created_by AS "createdBy", created_at AS "createdAt"`,
       [conversationId, input.title],
     );
+    const recipients = await conversationMembers(pool, conversationId);
+    io.to(recipients.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
     res.json({
       conversation: {
         ...rows[0],
@@ -676,6 +712,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       );
     }
     const members = await conversationMembers(pool, conversationId);
+    io.to(members.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
     io.to(`user:${memberId}`).emit("conversation:new", {
       id: conversationId,
       kind: "group",
@@ -702,6 +739,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
         "Transfer ownership before leaving the group.",
       );
     }
+    const recipients = await conversationMembers(pool, conversationId);
     const result = await pool.query(
       `DELETE FROM conversation_members
         WHERE conversation_id = $1 AND user_id = $2
@@ -715,6 +753,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
         "That user is not a member of this group.",
       );
     }
+    io.to(recipients.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
     res.status(204).send();
   });
 
@@ -726,12 +765,14 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       req.user.id,
     );
     requireGroupOwner(conversation, req.user.id);
+    const recipients = await conversationMembers(pool, conversationId);
     await pool.query("DELETE FROM call_rooms WHERE conversation_id = $1", [
       conversationId,
     ]);
     await pool.query("DELETE FROM conversations WHERE id = $1", [
       conversationId,
     ]);
+    io.to(recipients.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
     res.status(204).send();
   });
 
@@ -739,6 +780,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     const conversationId = uuid(req.params.id);
     const { limit, offset } = pagination(req.query);
     await assertConversationMember(pool, conversationId, req.user.id);
+    const before = req.query.before ? uuid(req.query.before) : null;
     const { rows } = await pool.query(
       `SELECT id, conversation_id AS "conversationId", sender_id AS "senderId",
               body, attachment_name AS "attachmentName",
@@ -749,8 +791,10 @@ export function socialRoutes({ pool, io, uploadStorage }) {
                   FROM message_reactions r WHERE r.message_id = messages.id
               ), '[]'::json) AS reactions
          FROM messages WHERE conversation_id = $1
+          AND ($4::uuid IS NULL OR (created_at, id) <
+            (SELECT created_at, id FROM messages WHERE id = $4 AND conversation_id = $1))
         ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
-      [conversationId, limit, offset],
+      [conversationId, limit, offset, before],
     );
     res.json({ messages: rows, limit, offset });
   });

@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import Joi from 'joi';
 import { AppError } from '../lib/errors.js';
+import { pagination } from '../lib/validation.js';
 import { transaction } from '../db/transaction.js';
 
 const idSchema = Joi.string().guid({ version: ['uuidv4'] }).required();
@@ -133,6 +134,14 @@ export async function closeCallRoom(io, callId, reason = 'ended') {
 
 export function callRoutes({ pool, io, config }) {
   const router = Router();
+
+  router.get('/', async (req, res) => {
+    const { limit, offset } = pagination(req.query);
+    const { rows } = await pool.query(`SELECT r.* FROM call_rooms r
+      JOIN conversation_members m ON m.conversation_id = r.conversation_id AND m.user_id = $1
+      ORDER BY r.created_at DESC, r.id DESC LIMIT $2 OFFSET $3`, [req.user.id, limit, offset]);
+    res.json({ calls: rows.map(publicCall), limit, offset });
+  });
 
   router.get('/ice', (req, res) => {
     const iceServers = [];

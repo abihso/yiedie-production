@@ -87,60 +87,18 @@ const Dashboard = () => {
         const currentUser = await api.me();
         if (cancelled) return;
         setUser(currentUser);
-        if (["admin", "counsellor"].includes(currentUser.role)) {
-          navigate(currentUser.role === "counsellor" ? "/dashboard/counsellor" : "/dashboard/admin", { replace: true });
+        if (currentUser.role !== "client") {
+          navigate(
+            currentUser.role === "counsellor"
+              ? "/dashboard/counsellor"
+              : "/dashboard/admin",
+            { replace: true },
+          );
           return;
         }
         const conversationResponse = await api.conversations();
         if (cancelled) return;
         setConversations(conversationResponse.conversations);
-
-        if (currentUser.role === "admin") {
-          const [clients, counsellorsResponse, adminUsers, bookingResponse] =
-            await Promise.all([
-              api.users("", "client"),
-              api.users("", "counsellor"),
-              api.users("", "admin"),
-              api.bookings(),
-            ]);
-
-          const mergedUsers = [
-            ...clients.users,
-            ...counsellorsResponse.users,
-            ...adminUsers.users,
-          ];
-          setAllUsers(mergedUsers);
-          setCounsellors(
-            counsellorsResponse.users.map(
-              ({ id, fullName, bio, specialties }) => ({
-                id,
-                fullName,
-                bio,
-                specialties,
-              }),
-            ),
-          );
-          setBookings(bookingResponse.bookings);
-          return;
-        }
-
-        if (currentUser.role === "counsellor") {
-          const [counsellorsResponse, slotResponse, bookingResponse] =
-            await Promise.all([
-              api.counsellors(),
-              api.counsellorAvailability(currentUser.id),
-              api.bookings(),
-            ]);
-
-          setCounsellors(counsellorsResponse.counsellors);
-          setAvailableSlots(slotResponse.slots);
-          setBookings(
-            bookingResponse.bookings.filter(
-              (booking) => booking.counsellorId === currentUser.id,
-            ),
-          );
-          return;
-        }
 
         const [counsellorsResponse, bookingResponse] = await Promise.all([
           api.counsellors(),
@@ -180,16 +138,10 @@ const Dashboard = () => {
       void api
         .bookings()
         .then((result) => {
-          if (disposed) return;
-          setBookings(
-            user.role === "admin"
-              ? result.bookings
-              : result.bookings.filter(
-                  (booking) =>
-                    booking.clientId === user.id ||
-                    booking.counsellorId === user.id,
-                ),
-          );
+        if (disposed) return;
+        setBookings(
+          result.bookings.filter((booking) => booking.clientId === user.id),
+        );
         })
         .catch(() => {});
     };
@@ -212,13 +164,7 @@ const Dashboard = () => {
     };
 
     const upsertBooking = (incoming: Booking) => {
-      if (
-        user.role !== "admin" &&
-        incoming.clientId !== user.id &&
-        incoming.counsellorId !== user.id
-      ) {
-        return;
-      }
+      if (incoming.clientId !== user.id) return;
       setBookings((current) => {
         const found = current.some((booking) => booking.id === incoming.id);
         return found
@@ -230,11 +176,6 @@ const Dashboard = () => {
     };
 
     const refreshAvailability = (counsellorId: string) => {
-      if (user.role === "counsellor" && user.id === counsellorId) {
-        void api
-          .counsellorAvailability(counsellorId)
-          .then((result) => setAvailableSlots(result.slots));
-      }
       if (bookingOpen && selectedCounsellor?.id === counsellorId) {
         void api
           .counsellorAvailability(counsellorId)
@@ -243,16 +184,20 @@ const Dashboard = () => {
     };
 
     const bookingCreated = (booking: Booking) => {
-      upsertBooking(booking);
-      if (booking.counsellorId === user.id && user.role === "counsellor") {
-        setLiveNotice(`New appointment request from ${booking.clientName}.`);
-      } else if (booking.clientId === user.id) {
-        setLiveNotice("Your appointment request was sent.");
+      if (booking.clientId !== user.id) {
+        refreshAvailability(booking.counsellorId);
+        return;
       }
+      upsertBooking(booking);
+      setLiveNotice("Your appointment request was sent.");
       refreshAvailability(booking.counsellorId);
     };
 
     const bookingUpdated = (booking: Booking) => {
+      if (booking.clientId !== user.id) {
+        refreshAvailability(booking.counsellorId);
+        return;
+      }
       upsertBooking(booking);
       if (booking.status === "confirmed" && booking.clientId === user.id) {
         setLiveNotice(`${booking.counsellorName} accepted your appointment.`);
@@ -557,10 +502,7 @@ const Dashboard = () => {
         bookingId: booking.id,
         mode: "video",
       });
-      const peerName =
-        user?.role === "counsellor"
-          ? booking.clientName
-          : booking.counsellorName;
+      const peerName = booking.counsellorName;
       navigate(`/callroom/session?callId=${response.call.id}`, {
         state: { peerName },
       });
@@ -628,6 +570,8 @@ const Dashboard = () => {
       { icon: "qlementine-icons:task-16", label: "Task" },
     ],
   ];
+
+  if (!dashboardLoading && user?.role !== "client") return null;
 
   if (dashboardLoading) {
     return (
@@ -903,17 +847,12 @@ const Dashboard = () => {
         {/* Hero Search Area */}
         <div className="mt-16 sm:mt-18">
           <p className="text-[#000057] font-extrabold text-xl sm:text-3xl">
-            {user?.role === "admin"
-              ? "Manage the platform and support your community"
-              : user?.role === "counsellor"
-                ? "Manage your schedule and counselling sessions"
-                : "Find a perfect and professional counselor"}
+            Find a perfect and professional counselor
           </p>
           {loadError && (
             <p className="text-red-600 text-sm mt-2">{loadError}</p>
           )}
-          {user?.role !== "admin" && (
-            <form
+          <form
               onSubmit={(event) => event.preventDefault()}
               className="bg-[#ECF0FA] h-auto rounded-3xl sm:rounded-full mt-2 px-3 py-3 sm:py-2 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm transition-all duration-300 hover:shadow-md"
             >
@@ -953,8 +892,7 @@ const Dashboard = () => {
                 </Button>
               </div>
             </form>
-          )}
-          {(hasSearched || searchError) && user?.role !== "admin" && (
+          {(hasSearched || searchError) && (
             <div className="mt-3 rounded-2xl bg-white border border-[#ACA9FF] p-3 shadow-md">
               {searchError && (
                 <p className="text-sm text-red-600">{searchError}</p>
@@ -1507,9 +1445,7 @@ const Dashboard = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-sm truncate group-hover:text-[#1900FF] transition-colors">
-                      {user?.role === "counsellor"
-                        ? booking.clientName
-                        : booking.counsellorName}
+                      {booking.counsellorName}
                     </p>
                     <p className="text-xs text-[#656565] truncate">
                       {new Date(booking.startsAt).toLocaleString([], {
@@ -1531,39 +1467,15 @@ const Dashboard = () => {
 
           <Calendar />
 
-          {user?.role === "client" && (
-            <Button
-              type="button"
-              onClick={() => openBooking()}
-              className={
-                "font-bold bg-[#000057] hover:bg-[#1500d6] h-20 -mt-10 rounded-t-none rounded-b-3xl text-3xl text-white transition-all duration-300 hover:shadow-lg hover:tracking-wide active:scale-98 cursor-pointer"
-              }
-            >
-              Book Appointment
-            </Button>
-          )}
-          {user?.role === "counsellor" && (
-            <Button
-              type="button"
-              onClick={() => (window.location.href = "/dashboard/messages")}
-              className={
-                "font-bold bg-[#000057] hover:bg-[#1500d6] h-20 -mt-10 rounded-t-none rounded-b-3xl text-2xl text-white transition-all duration-300 hover:shadow-lg active:scale-98 cursor-pointer"
-              }
-            >
-              Manage Sessions
-            </Button>
-          )}
-          {user?.role === "admin" && (
-            <Button
-              type="button"
-              onClick={() => (window.location.href = "/dashboard/messages")}
-              className={
-                "font-bold bg-[#000057] hover:bg-[#1500d6] h-20 -mt-10 rounded-t-none rounded-b-3xl text-2xl text-white transition-all duration-300 hover:shadow-lg active:scale-98 cursor-pointer"
-              }
-            >
-              Review Activity
-            </Button>
-          )}
+          <Button
+            type="button"
+            onClick={() => openBooking()}
+            className={
+              "font-bold bg-[#000057] hover:bg-[#1500d6] h-20 -mt-10 rounded-t-none rounded-b-3xl text-3xl text-white transition-all duration-300 hover:shadow-lg hover:tracking-wide active:scale-98 cursor-pointer"
+            }
+          >
+            Book Appointment
+          </Button>
         </div>
       </div>
 

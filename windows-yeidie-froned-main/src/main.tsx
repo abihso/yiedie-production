@@ -9,7 +9,7 @@ import ForgotPassword from "./modules/Auth/forget-password.tsx";
 import Dashboard from "./modules/dashboard/index.tsx";
 import Discover from "./modules/dashboard/tabs/discover.tsx";
 import Feeds from "./modules/dashboard/tabs/feeds.tsx";
-import Messages from "./modules/dashboard/tabs/messages.tsx";
+import MessagesRoute from "./modules/dashboard/messages-route.tsx";
 import CallRoom from "./modules/dashboard/call-room/index.tsx";
 import TwoPeopleCall from "./modules/dashboard/call-room/two-people-call.tsx";
 import GroupsCalls from "./modules/dashboard/call-room/groups-call.tsx";
@@ -17,20 +17,18 @@ import Profile from "./modules/Auth/profile.tsx";
 import AdminDashboard from "./modules/admin/index.tsx";
 import Saveds from "./modules/admin/saveds.tsx";
 import { CallProvider } from "./features/calls/call-provider.tsx";
-import MobileVersion from "./modules/dashboard/mobile-version.tsx";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <CallProvider>
         <Routes>
-          <Route path="/test" element={<MobileVersion />} />
           <Route path="/" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/home" element={<Dashboard />} />
           <Route path="/forget-password" element={<ForgotPassword />} />
           <Route path="/dashboard/discovery" element={<Discover />} />
           <Route path="/dashboard/feeds" element={<Feeds />} />
-          <Route path="/dashboard/messages" element={<Messages />} />
+          <Route path="/dashboard/messages" element={<MessagesRoute />} />
           <Route path="/dashboard/saveds" element={<Saveds />} />
           <Route path="/dashboard/admin" element={<AdminDashboard />} />
           <Route path="/dashboard/counsellor" element={<AdminDashboard />} />
