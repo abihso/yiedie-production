@@ -10,10 +10,10 @@ import ViewOutlineIcon from "@iconify-react/lsicon/view-outline";
 import HomeBrokenIcon from "@iconify-react/solar/home-broken";
 import DiscoverLightIcon from "@iconify-react/iconamoon/discover-light";
 import SaveAddIcon from "@iconify-react/reicon/save-add";
-import ProfileLightIcon from "@iconify-react/iconamoon/profile-light";
 import PlusIcon from "@iconify-react/akar-icons/plus";
 import { useEffect, useState } from "react";
 import { api, normalizeMediaUrl, type Counsellor } from "../../../lib/api";
+import { MobileAccountMenu } from "../../../components/mobile-account-menu";
 
 const Discover = () => {
   const [counsellors, setCounsellors] = useState<Counsellor[]>([]);
@@ -318,16 +318,12 @@ const Discover = () => {
             </p>
           </Button>
 
-          {/* Profile Button */}
-          <Button className="group flex-col bg-transparent h-fit p-1.5 sm:p-2.5 hover:bg-[#EDEBFF]/60 rounded-2xl shadow-none border-none transition-all duration-200 hover:scale-105 active:scale-95">
-            <ProfileLightIcon
-              className="text-[#010158] group-hover:text-[#FFAE00] text-lg sm:text-xl transition-transform duration-200 group-hover:-translate-y-0.5"
-              height="1em"
-            />
-            <p className="text-[#010158] group-hover:text-[#FFAE00] text-[10px] sm:text-xs font-bold transition-colors">
-              Profile
-            </p>
-          </Button>
+          <MobileAccountMenu
+            label="Profile"
+            className="group flex flex-col items-center bg-transparent h-fit p-1.5 sm:p-2.5 hover:bg-[#EDEBFF]/60 rounded-2xl shadow-none border-none transition-all duration-200 hover:scale-105 active:scale-95"
+            iconClassName="text-[#010158] group-hover:text-[#FFAE00] text-lg sm:text-xl transition-transform duration-200 group-hover:-translate-y-0.5"
+            labelClassName="text-[#010158] group-hover:text-[#FFAE00] text-[10px] sm:text-xs font-bold transition-colors"
+          />
         </div>
       </div>
     </div>

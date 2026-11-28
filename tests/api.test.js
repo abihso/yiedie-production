@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import request from "supertest";
-import { createFixture, testPool } from "./helpers.js";
+import { createFixture, event, testPool } from "./helpers.js";
 import { migrate } from "../src/db/migrate.js";
 import { startServer } from "../src/index.js";
 
@@ -260,7 +260,14 @@ test("following, direct/group conversations and persisted messages enforce membe
   const outsider = await f.account("client", "Outsider");
   const newMember = await f.account("client", "New Member");
   await alice.request("post", `/api/users/${alice.id}/follow`).expect(400);
+  const bobSocket = await bob.socket();
+  const followCreated = event(bobSocket, "follow:updated");
   await alice.request("post", `/api/users/${bob.id}/follow`).expect(200);
+  assert.deepEqual(await followCreated, {
+    followerId: alice.id,
+    followingId: bob.id,
+    following: true,
+  });
   await alice.request("post", `/api/users/${bob.id}/follow`).expect(200);
   const followers = await bob
     .request("get", `/api/users/${bob.id}/followers`)
@@ -270,7 +277,10 @@ test("following, direct/group conversations and persisted messages enforce membe
     [alice.id],
   );
   assert.equal(followers.body.users[0].email, undefined);
+  const followRemoved = event(bobSocket, "follow:updated");
   await alice.request("delete", `/api/users/${bob.id}/follow`).expect(200);
+  assert.equal((await followRemoved).following, false);
+  const conversationCreated = event(bobSocket, "conversation:new");
   const creations = await Promise.all([
     alice.request("post", "/api/conversations", {
       kind: "direct",
@@ -286,6 +296,7 @@ test("following, direct/group conversations and persisted messages enforce membe
     JSON.stringify(creations.map((res) => res.body)),
   );
   const conversationId = creations[0].body.conversation.id;
+  assert.equal((await conversationCreated).id, conversationId);
   assert.equal(creations[1].body.conversation.id, conversationId);
   await outsider
     .request("get", `/api/conversations/${conversationId}/messages`)
@@ -544,6 +555,49 @@ test("likes and comments are persisted to the database", async (t) => {
   assert.equal(savedPost.liked, true);
   assert.equal(savedPost.comments.length, 1);
   assert.equal(savedPost.comments[0].body, "Great post!");
+});
+
+test("community feed mutations are broadcast to connected users", async (t) => {
+  const f = await createFixture(t);
+  const alice = await f.account("client", "Alice");
+  const bob = await f.account("client", "Bob");
+  const bobSocket = await bob.socket();
+
+  const postUpdate = event(bobSocket, "feed:updated");
+  const post = await alice
+    .request("post", "/api/posts", { body: "A live post" })
+    .expect(201);
+  const createdEvent = await postUpdate;
+  assert.equal(createdEvent.type, "post");
+  assert.equal(createdEvent.postId, post.body.post.id);
+  assert.equal(createdEvent.actorId, alice.id);
+  assert.ok(Date.parse(createdEvent.createdAt));
+
+  const likeUpdate = event(bobSocket, "feed:updated");
+  await alice
+    .request("post", `/api/posts/${post.body.post.id}/like`)
+    .expect(200);
+  assert.equal((await likeUpdate).type, "like");
+
+  const commentUpdate = event(bobSocket, "feed:updated");
+  await bob
+    .request("post", `/api/posts/${post.body.post.id}/comments`, {
+      body: "A live comment",
+    })
+    .expect(201);
+  assert.equal((await commentUpdate).type, "comment");
+
+  const repostUpdate = event(bobSocket, "feed:updated");
+  await alice
+    .request("post", `/api/posts/${post.body.post.id}/repost`)
+    .expect(200);
+  assert.equal((await repostUpdate).type, "repost");
+
+  const saveUpdate = event(bobSocket, "feed:updated");
+  await alice
+    .request("post", `/api/posts/${post.body.post.id}/save`)
+    .expect(200);
+  assert.equal((await saveUpdate).type, "save");
 });
 
 test("uploaded image and video files can be posted to the community feed", async (t) => {

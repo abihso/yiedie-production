@@ -147,6 +147,7 @@ export function useProfessionalDashboard() {
     socket.on("availability:created", availabilityChanged);
     socket.on("availability:deleted", availabilityChanged);
     socket.on("availability:changed", availabilityChanged);
+    socket.on("conversation:new", reload);
     socket.on("message:new", reload);
     socket.on("connect", reload);
     if (socket.connected) reload();
@@ -156,6 +157,7 @@ export function useProfessionalDashboard() {
       socket.off("availability:created", availabilityChanged);
       socket.off("availability:deleted", availabilityChanged);
       socket.off("availability:changed", availabilityChanged);
+      socket.off("conversation:new", reload);
       socket.off("message:new", reload);
       socket.off("connect", reload);
     };

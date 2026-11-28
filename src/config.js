@@ -47,7 +47,7 @@ export function readConfig(env = process.env) {
     //   .required(),
     SESSION_SECRET: Joi.string().required(),
     CLIENT_ORIGINS: Joi.string().default(
-      "https://pro-yiedie.vercel.app,http://localhost:5173,http://localhost:3000,http://localhost:4173,http://localhost:4000,http://localhost:5000,http://127.0.0.1:5173,http://127.0.0.1:3000,http://127.0.0.1:4173,http://127.0.0.1:4000,http://127.0.0.1:5000",
+      "https://pro-yiedie.vercel.app,http://localhost:5173,http://localhost:4000,http://localhost:4173,http://localhost:4000,http://localhost:5000,http://127.0.0.1:5173,http://127.0.0.1:3000,http://127.0.0.1:4173,http://127.0.0.1:4000,http://127.0.0.1:5000",
     ),
     // Render terminates HTTPS at its proxy; secure session cookies need Express
     // to recognize the forwarded protocol. Explicit settings still take priority.

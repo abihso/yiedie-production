@@ -167,6 +167,15 @@ function requireGroupOwner(conversation, userId) {
 
 export function socialRoutes({ pool, io, uploadStorage }) {
   const router = Router();
+  const feedRooms = ["role:client", "role:counsellor", "role:admin"];
+  const emitFeedUpdate = (type, postId, actorId) => {
+    io.to(feedRooms).emit("feed:updated", {
+      type,
+      postId,
+      actorId,
+      createdAt: new Date().toISOString(),
+    });
+  };
 
   router.post("/users/:id/follow", async (req, res) => {
     const targetId = uuid(req.params.id).toLowerCase();
@@ -179,6 +188,11 @@ export function socialRoutes({ pool, io, uploadStorage }) {
        ON CONFLICT (follower_id, following_id) DO NOTHING`,
       [req.user.id, targetId],
     );
+    io.to([`user:${req.user.id}`, `user:${targetId}`]).emit("follow:updated", {
+      followerId: req.user.id,
+      followingId: targetId,
+      following: true,
+    });
     res.json({ following: true });
   });
 
@@ -192,6 +206,11 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       "DELETE FROM follows WHERE follower_id = $1 AND following_id = $2",
       [req.user.id, targetId],
     );
+    io.to([`user:${req.user.id}`, `user:${targetId}`]).emit("follow:updated", {
+      followerId: req.user.id,
+      followingId: targetId,
+      following: false,
+    });
     res.json({ following: false });
   });
 
@@ -339,6 +358,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     );
 
     const liked = !existing.rows.length;
+    emitFeedUpdate("like", postId, req.user.id);
     res.json({ liked, likes: Number(count.rows[0].likes) });
   });
 
@@ -369,6 +389,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     );
 
     const reposted = !existing.rows.length;
+    emitFeedUpdate("repost", postId, req.user.id);
     res.json({ reposted, reposts: Number(count.rows[0].reposts) });
   });
 
@@ -399,6 +420,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     );
 
     const saved = !existing.rows.length;
+    emitFeedUpdate("save", postId, req.user.id);
     res.json({ saved, saves: Number(count.rows[0].saves) });
   });
 
@@ -414,6 +436,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       [randomUUID(), postId, req.user.id, input.body],
     );
     const comment = rows[0];
+    emitFeedUpdate("comment", postId, req.user.id);
     res.status(201).json({
       comment: {
         id: comment.id,
@@ -472,6 +495,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
         throw error;
       }
       const post = result.rows[0];
+      emitFeedUpdate("post", post.id, req.user.id);
       res.status(201).json({
         post: {
           ...post,

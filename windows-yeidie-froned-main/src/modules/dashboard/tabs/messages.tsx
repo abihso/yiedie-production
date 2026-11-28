@@ -524,6 +524,44 @@ const MessagesPanel = () => {
   }, [currentUser?.id]);
 
   useEffect(() => {
+    if (!socket || !currentUser?.id) return;
+    let active = true;
+    const refreshConversations = () => {
+      void api
+        .conversations()
+        .then((response) => {
+          if (!active) return;
+          setGroupConversations(
+            response.conversations.filter(
+              (conversation) => conversation.kind === "group",
+            ),
+          );
+        })
+        .catch((error) => {
+          if (active) {
+            setChatError(
+              error instanceof Error
+                ? error.message
+                : "Unable to refresh conversations.",
+            );
+          }
+        });
+    };
+
+    socket.on("conversation:new", refreshConversations);
+    socket.on("message:new", refreshConversations);
+    socket.on("connect", refreshConversations);
+    if (socket.connected) refreshConversations();
+
+    return () => {
+      active = false;
+      socket.off("conversation:new", refreshConversations);
+      socket.off("message:new", refreshConversations);
+      socket.off("connect", refreshConversations);
+    };
+  }, [currentUser?.id, socket]);
+
+  useEffect(() => {
     let cancelled = false;
     conversationIdRef.current = null;
     if (!selectedGroup) return;
@@ -886,7 +924,6 @@ const MessagesPanel = () => {
                             {handleTag}
                           </p>
                         </div>
-                        <MobileBottomNav />
                       </div>
                     );
                   })}
@@ -1476,6 +1513,7 @@ const MessagesPanel = () => {
           </div>
         </div>
       )}
+      <MobileBottomNav />
     </div>
   );
 };

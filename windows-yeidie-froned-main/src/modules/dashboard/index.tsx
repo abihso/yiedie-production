@@ -20,6 +20,7 @@ import Calendar from "../../components/calendar";
 import { MobileBottomNav } from "../../components/mobile-bottom-nav";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCalls } from "../../features/calls/call-context";
+import MobileVersion from "./mobile-version";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -54,12 +55,29 @@ const Dashboard = () => {
   const updatingBookingIdsRef = useRef(new Set<string>());
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [liveNotice, setLiveNotice] = useState("");
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
 
   // Profile dropdown hover state
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const navItems = ["Dashboard", "Why Yiedie", "How it works", "Pricing"];
   const [activeNav, setActiveNav] = useState("Dashboard");
+
+  async function logout() {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    setLogoutError("");
+    try {
+      await api.logout();
+      navigate("/", { replace: true });
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error ? error.message : "Unable to sign out.",
+      );
+      setIsLoggingOut(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -176,6 +194,23 @@ const Dashboard = () => {
         .catch(() => {});
     };
 
+    const syncConversations = () => {
+      void api
+        .conversations()
+        .then((result) => {
+          if (!disposed) setConversations(result.conversations);
+        })
+        .catch((error) => {
+          if (!disposed) {
+            setLiveNotice(
+              error instanceof Error
+                ? error.message
+                : "Unable to refresh your messages.",
+            );
+          }
+        });
+    };
+
     const upsertBooking = (incoming: Booking) => {
       if (
         user.role !== "admin" &&
@@ -238,8 +273,14 @@ const Dashboard = () => {
     socket.on("availability:created", availabilityChanged);
     socket.on("availability:deleted", availabilityChanged);
     socket.on("availability:changed", availabilityChanged);
+    socket.on("conversation:new", syncConversations);
+    socket.on("message:new", syncConversations);
     socket.on("connect", syncBookings);
-    if (socket.connected) syncBookings();
+    socket.on("connect", syncConversations);
+    if (socket.connected) {
+      syncBookings();
+      syncConversations();
+    }
 
     return () => {
       disposed = true;
@@ -248,7 +289,10 @@ const Dashboard = () => {
       socket.off("availability:created", availabilityChanged);
       socket.off("availability:deleted", availabilityChanged);
       socket.off("availability:changed", availabilityChanged);
+      socket.off("conversation:new", syncConversations);
+      socket.off("message:new", syncConversations);
       socket.off("connect", syncBookings);
+      socket.off("connect", syncConversations);
     };
   }, [socket, user, bookingOpen, selectedCounsellor?.id]);
 
@@ -587,31 +631,61 @@ const Dashboard = () => {
 
   if (dashboardLoading) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] px-3 py-5 sm:px-5">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-14 w-16 rounded-2xl" />
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-6 w-6 rounded-full" />
-            <Skeleton className="h-10 w-10 rounded-full" />
+      <>
+        <div className="md:hidden">
+          <MobileVersion
+            isLoading={dashboardLoading}
+            user={user}
+            isLoggingOut={isLoggingOut}
+            logoutError={logoutError}
+            onOpenProfile={() => navigate("/profile")}
+            onLogout={() => void logout()}
+          />
+        </div>
+        <div className="hidden min-h-screen bg-[#f8fafc] px-3 py-5 sm:px-5 md:block">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-14 w-16 rounded-2xl" />
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-6 w-6 rounded-full" />
+              <Skeleton className="h-10 w-10 rounded-full" />
+            </div>
+          </div>
+          <div className="mt-16 space-y-3">
+            <Skeleton className="h-8 w-72" />
+            <Skeleton className="h-8 w-96 max-w-full" />
+            <Skeleton className="mt-5 h-14 w-full rounded-full" />
+          </div>
+          <div className="mt-8 grid gap-3 lg:grid-cols-[70px_minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)]">
+            <Skeleton className="h-72 rounded-2xl" />
+            <Skeleton className="h-72 rounded-2xl" />
+            <Skeleton className="h-72 rounded-2xl" />
+            <Skeleton className="h-72 rounded-2xl" />
           </div>
         </div>
-        <div className="mt-16 space-y-3">
-          <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-8 w-96 max-w-full" />
-          <Skeleton className="mt-5 h-14 w-full rounded-full" />
-        </div>
-        <div className="mt-8 grid gap-3 lg:grid-cols-[70px_minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)]">
-          <Skeleton className="h-72 rounded-2xl" />
-          <Skeleton className="h-72 rounded-2xl" />
-          <Skeleton className="h-72 rounded-2xl" />
-          <Skeleton className="h-72 rounded-2xl" />
-        </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="mobile-dashboard h-screen bg-[#f8fafc] overflow-x-hidden overflow-y-auto scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+    <>
+      <div className="md:hidden">
+        <MobileVersion
+          conversations={recentConversations}
+          appointments={upcomingAppointments}
+          user={user}
+          isLoggingOut={isLoggingOut}
+          logoutError={logoutError}
+          onOpenMessage={(conversationId) =>
+            navigate(`/dashboard/messages?conversationId=${conversationId}`)
+          }
+          onViewMessages={() => navigate("/dashboard/messages")}
+          onOpenAppointment={(booking) => void joinAppointment(booking)}
+          onBookAppointment={() => openBooking()}
+          onOpenProfile={() => navigate("/profile")}
+          onLogout={() => void logout()}
+        />
+      </div>
+      <div className="mobile-main-dashboard mobile-dashboard hidden h-screen overflow-x-hidden overflow-y-auto bg-[#f8fafc] scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden md:block">
       <AnimatePresence>
         {liveNotice && (
           <motion.div
@@ -639,8 +713,12 @@ const Dashboard = () => {
       {/* Top Header Section */}
       <div className="mobile-dashboard-header min-h-48 bg-white px-3 sm:px-5 pb-5 overflow-visible">
         <div className="pt-2 flex items-center justify-center relative">
-          <div className="w-[94%] h-12 border pl-10 rounded-3xl bg-[#ECF0FA] flex justify-between items-center">
-            <div className="flex gap-7">
+          <div className="dashboard-header-bar w-[94%] h-12 border pl-10 rounded-3xl bg-[#ECF0FA] flex justify-between items-center">
+            <div className="flex items-center gap-2 font-extrabold md:hidden">
+              <Icon icon="iconamoon:menu-kebab-vertical-bold" className="text-2xl" />
+              <span>Explore</span>
+            </div>
+            <div className="hidden gap-7 md:flex">
               {navItems.map((item) => (
                 <p
                   key={item}
@@ -653,7 +731,7 @@ const Dashboard = () => {
                 </p>
               ))}
             </div>
-            <div className="flex gap-3 pr-4 items-center">
+            <div className="dashboard-header-actions flex gap-3 pr-4 items-center">
               <motion.div
                 whileHover={{ scale: 1.15 }}
                 whileTap={{ scale: 0.95 }}
@@ -676,10 +754,16 @@ const Dashboard = () => {
               {/* Hover Trigger Container */}
               <div
                 className="relative cursor-pointer py-2"
-                onMouseEnter={() => setIsProfileOpen(true)}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") setIsProfileOpen(true);
+                }}
                 onMouseLeave={() => setIsProfileOpen(false)}
               >
-                <motion.div
+                <motion.button
+                  type="button"
+                  aria-label="Your profile menu"
+                  aria-expanded={isProfileOpen}
+                  onClick={() => setIsProfileOpen((open) => !open)}
                   whileHover={{ scale: 1.08 }}
                   whileTap={{ scale: 0.95 }}
                   className="w-7 h-7 flex justify-center items-center rounded-full bg-[#FF9001]"
@@ -688,7 +772,7 @@ const Dashboard = () => {
                     icon="ant-design:user-outlined"
                     className="text-[#010158]"
                   />
-                </motion.div>
+                </motion.button>
 
                 {/* Animated Dropdown Menu */}
                 <AnimatePresence>
@@ -811,7 +895,7 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
-          <div className="absolute left-0">
+          <div className="absolute left-0 hidden md:block">
             <img src={Images[0]} className="w-8" alt="" />
           </div>
         </div>
@@ -904,7 +988,7 @@ const Dashboard = () => {
       </div>
 
       {/* Categories Scroll & Banner Row */}
-      <div className="flex flex-col xl:flex-row my-5 px-3 sm:px-5 items-stretch xl:items-center gap-4">
+      <div className="dashboard-categories flex flex-col xl:flex-row my-5 px-3 sm:px-5 items-stretch xl:items-center gap-4">
         <div className="flex items-center justify-between gap-3 shrink-0">
           <motion.div
             whileHover={{ scale: 1.05 }}
@@ -931,7 +1015,7 @@ const Dashboard = () => {
             "Education",
             "Relationships",
             "Family",
-            "Finance",
+            "Financ",
             "Career",
             "Career",
             "Family",
@@ -964,9 +1048,9 @@ const Dashboard = () => {
       </div>
 
       {/* Main Content Dashboard Grid Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[70px_minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)] min-h-[50vh] px-3 sm:px-5 gap-3 my-6 items-start">
+      <div className="dashboard-client-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[70px_minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)] min-h-[50vh] px-3 sm:px-5 gap-3 my-6 items-start">
         {/* Left Sidebar Icon Column */}
-        <div className="flex flex-col justify-between items-center py-6 bg-color6 border border-[#c1c1ff] rounded-2xl w-full min-h-[155] lg:min-h-full">
+        <div className="dashboard-sidebar flex flex-col justify-between items-center py-6 bg-color6 border border-[#c1c1ff] rounded-2xl w-full min-h-[155] lg:min-h-full">
           <div className="flex flex-col items-center gap-2 w-full">
             {sidebarGroups.map((group, gIdx) => (
               <div
@@ -976,6 +1060,8 @@ const Dashboard = () => {
                 {group.map((item, idx) => (
                   <button
                     key={idx}
+                    aria-label={item.label}
+                    title={item.label}
                     onClick={() =>
                       item.link && (window.location.href = item.link)
                     }
@@ -1320,7 +1406,7 @@ const Dashboard = () => {
           </div>
         ) : (
           <div className="bg-white rounded-2xl min-h-50 lg:min-h-full">
-            <div className="rounded-2xl border border-gray-200 bg-color6 overflow-hidden py-4 px-4 sm:px-8 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
+            <div className="dashboard-anxiety-card rounded-2xl border border-gray-200 bg-color6 overflow-hidden py-4 px-4 sm:px-8 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
               <div className="flex justify-between">
                 <p className="text-white font-extrabold">Anxiety Test</p>
                 <p className="text-white/80 text-sm font-medium">Ads</p>
@@ -1481,6 +1567,8 @@ const Dashboard = () => {
         </div>
       </div>
 
+      <MobileBottomNav />
+      </div>
       {bookingOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0332]/50 p-4">
           <motion.div
@@ -1622,8 +1710,7 @@ const Dashboard = () => {
           </motion.div>
         </div>
       )}
-      <MobileBottomNav />
-    </div>
+    </>
   );
 };
 

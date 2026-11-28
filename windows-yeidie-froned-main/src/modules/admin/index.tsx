@@ -18,6 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useProfessionalDashboard } from "../../features/counsellor/use-professional-dashboard";
 import { DashboardDialog } from "../../components/dashboard-dialog";
 import { SatisfactionGauge } from "../../components/satisfaction-gauge";
+import MobileVersion from "../dashboard/mobile-version";
 
 type AppointmentSortKey = "client" | "status" | "date" | "time";
 
@@ -118,20 +119,32 @@ const AdminDashboard = () => {
 
   if (dashboardLoading) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] px-3 py-5 sm:px-5">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-14 w-16 rounded-2xl" />
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-6 w-6 rounded-full" />
-            <Skeleton className="h-10 w-10 rounded-full" />
+      <>
+        <div className="md:hidden">
+          <MobileVersion
+            isLoading={dashboardLoading}
+            user={user}
+            isLoggingOut={isLoggingOut}
+            logoutError={actionError}
+            onOpenProfile={() => navigate("/profile")}
+            onLogout={() => void logout()}
+          />
+        </div>
+        <div className="hidden min-h-screen bg-[#f8fafc] px-3 py-5 sm:px-5 md:block">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-14 w-16 rounded-2xl" />
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-6 w-6 rounded-full" />
+              <Skeleton className="h-10 w-10 rounded-full" />
+            </div>
+          </div>
+          <div className="mt-16 space-y-3">
+            <Skeleton className="h-8 w-72" />
+            <Skeleton className="h-8 w-96 max-w-full" />
+            <Skeleton className="mt-5 h-14 w-full rounded-full" />
           </div>
         </div>
-        <div className="mt-16 space-y-3">
-          <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-8 w-96 max-w-full" />
-          <Skeleton className="mt-5 h-14 w-full rounded-full" />
-        </div>
-      </div>
+      </>
     );
   }
 
@@ -392,7 +405,35 @@ const AdminDashboard = () => {
   }
 
   return (
-    <div className="min-h-screen px-3 py-5 sm:px-5 bg-[#f3f7ff]">
+    <>
+      <div className="md:hidden">
+        <MobileVersion
+          conversations={recentConversations}
+          appointments={upcomingAppointments}
+          pendingAppointments={pendingRequests}
+          user={user}
+          busyBookingIds={busyIds}
+          isLoggingOut={isLoggingOut}
+          logoutError={actionError}
+          onOpenMessage={(conversationId) =>
+            navigate(`/dashboard/messages?conversationId=${conversationId}`)
+          }
+          onViewMessages={() => navigate("/dashboard/messages")}
+          onOpenAppointment={(booking) =>
+            booking.status === "pending"
+              ? setDialog("pending")
+              : void joinAppointment(booking)
+          }
+          onUpdateAppointment={(booking, status) =>
+            void updateBooking(booking, status)
+          }
+          onManageAvailability={openAvailability}
+          onViewAppointments={() => setDialog("appointments")}
+          onOpenProfile={() => navigate("/profile")}
+          onLogout={() => void logout()}
+        />
+      </div>
+      <div className="mobile-main-dashboard mobile-dashboard hidden min-h-screen bg-[#f3f7ff] px-3 py-5 sm:px-5 md:block">
       <AnimatePresence>
         {liveNotice && (
           <motion.div
@@ -420,8 +461,12 @@ const AdminDashboard = () => {
       {/* Top Header Section */}
       <div className="mobile-dashboard-header min-h-48 px-3 sm:px-5 pb-5 overflow-visible rounded-2xl">
         <div className="pt-2 flex items-center justify-center relative">
-          <div className="w-[94%] h-12 border pl-10 rounded-3xl bg-[#ECF0FA] flex justify-between items-center">
-            <div className="flex gap-7">
+          <div className="dashboard-header-bar w-[94%] h-12 border pl-10 rounded-3xl bg-[#ECF0FA] flex justify-between items-center">
+            <div className="flex items-center gap-2 font-extrabold md:hidden">
+              <Icon icon="iconamoon:menu-kebab-vertical-bold" className="text-2xl" />
+              <span>Explore</span>
+            </div>
+            <div className="hidden gap-7 md:flex">
               {navItems.map((item) => (
                 <p
                   key={item}
@@ -434,7 +479,7 @@ const AdminDashboard = () => {
                 </p>
               ))}
             </div>
-            <div className="flex gap-3 pr-4 items-center">
+            <div className="dashboard-header-actions flex gap-3 pr-4 items-center">
               <motion.div
                 whileHover={{ scale: 1.15 }}
                 whileTap={{ scale: 0.95 }}
@@ -457,10 +502,16 @@ const AdminDashboard = () => {
               {/* Hover Trigger Container */}
               <div
                 className="relative cursor-pointer py-2"
-                onMouseEnter={() => setIsProfileOpen(true)}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") setIsProfileOpen(true);
+                }}
                 onMouseLeave={() => setIsProfileOpen(false)}
               >
-                <motion.div
+                <motion.button
+                  type="button"
+                  aria-label="Your profile menu"
+                  aria-expanded={isProfileOpen}
+                  onClick={() => setIsProfileOpen((open) => !open)}
                   whileHover={{ scale: 1.08 }}
                   whileTap={{ scale: 0.95 }}
                   className="w-7 h-7 flex justify-center items-center rounded-full bg-[#FF9001]"
@@ -469,7 +520,7 @@ const AdminDashboard = () => {
                     icon="ant-design:user-outlined"
                     className="text-[#010158]"
                   />
-                </motion.div>
+                </motion.button>
 
                 {/* Animated Dropdown Menu */}
                 <AnimatePresence>
@@ -599,7 +650,7 @@ const AdminDashboard = () => {
               </div>
             </div>
           </div>
-          <div className="absolute left-0">
+          <div className="absolute left-0 hidden md:block">
             <img src={Images[0]} className="w-8" alt="" />
           </div>
         </div>
@@ -669,9 +720,9 @@ const AdminDashboard = () => {
       </div>
 
       {/* Main Content Section */}
-      <div className="mt-5 flex flex-col lg:flex-row gap-3 sm:gap-5 items-start">
+      <div className="dashboard-professional-content mt-5 flex flex-col lg:flex-row gap-3 sm:gap-5 items-start">
         {/* Left Sidebar Stack */}
-        <div className="flex flex-col gap-3 shrink-0">
+        <div className="dashboard-sidebar-stack flex flex-col gap-3 shrink-0">
           <div className="flex items-center justify-between gap-3 shrink-0">
             <motion.div
               whileHover={{ scale: 1.05 }}
@@ -684,7 +735,7 @@ const AdminDashboard = () => {
               />
             </motion.div>
           </div>
-          <div className="flex flex-col justify-between items-center py-6 bg-color6 border border-[#c1c1ff] rounded-2xl w-15 shrink-0 min-h-[155] lg:min-h-full">
+          <div className="dashboard-sidebar flex flex-col justify-between items-center py-6 bg-color6 border border-[#c1c1ff] rounded-2xl w-15 shrink-0 min-h-[155] lg:min-h-full">
             <div className="flex flex-col items-center gap-2 w-full">
               {sidebarGroups.map((group, gIdx) => (
                 <div
@@ -694,6 +745,8 @@ const AdminDashboard = () => {
                   {group.map((item, idx) => (
                     <button
                       key={idx}
+                      aria-label={item.label}
+                      title={item.label}
                       onClick={() =>
                         item.label === "Schedule"
                           ? openAvailability()
@@ -743,7 +796,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 rounded-2xl  min-h-125 grid grid-cols-12 gap-3 sm:gap-5 w-full">
+        <div className="dashboard-professional-grid flex-1 rounded-2xl min-h-125 grid grid-cols-12 gap-3 sm:gap-5 w-full">
           {/* Messages Section */}
           <div className="bg-[#F0EFFC] border border-[#ACA9FF] col-span-3 rounded-2xl min-h-50 lg:min-h-full p-3 overflow-hidden transition-all duration-300 hover:shadow-sm">
             <div className="flex justify-between items-center">
@@ -1064,6 +1117,8 @@ const AdminDashboard = () => {
           </div>
         </div>
       </div>
+      <MobileBottomNav />
+      </div>
       {actionError && !dialog && (
         <div
           role="alert"
@@ -1209,8 +1264,7 @@ const AdminDashboard = () => {
           )}
         </DashboardDialog>
       )}
-      <MobileBottomNav />
-    </div>
+    </>
   );
 };
 

@@ -197,6 +197,59 @@ body {
 }
 
 @media (max-width: 767px) {
+  .mobile-version-page {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-dashboard-tabs {
+    position: fixed;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 12px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    border: 1px solid #e1e3ef;
+    border-radius: 22px;
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 12px 30px rgba(10, 3, 50, 0.16);
+    backdrop-filter: blur(14px);
+    scrollbar-width: none;
+  }
+
+  .mobile-dashboard-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-dashboard-tab {
+    display: flex;
+    position: relative;
+    min-width: 64px;
+    flex: 1 0 64px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 0;
+    border-radius: 15px;
+    padding: 7px 3px;
+    background: transparent;
+    color: #7b8198;
+    font: inherit;
+    font-size: 10px;
+    font-weight: var(--font-weight-bold);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .mobile-dashboard-tab.is-active {
+    background: #f0effc;
+    color: #1900ff;
+  }
+
   .mobile-dashboard {
     overflow-x: hidden;
     padding-bottom: 76px;
@@ -225,6 +278,11 @@ body {
   }
 
   .mobile-dashboard .mobile-calendar {
+    width: 100% !important;
+    max-width: 580px;
+  }
+
+  .mobile-version-calendar .mobile-calendar {
     width: 100% !important;
     max-width: 580px;
   }
@@ -346,7 +404,7 @@ body {
     left: 12px;
     z-index: 60;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
     padding: 8px;
     border: 1px solid #e1e3ef;
@@ -356,8 +414,28 @@ body {
     backdrop-filter: blur(14px);
   }
 
+  .mobile-account-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: min(280px, calc(100vw - 24px));
+    border: 1px solid #e1e3ef;
+    border-radius: 18px;
+    padding: 14px;
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 12px 30px rgba(10, 3, 50, 0.18);
+    backdrop-filter: blur(14px);
+  }
+
+  .mobile-account-menu-anchor {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+
   .mobile-bottom-nav-link {
     display: flex;
+    position: relative;
     min-width: 0;
     flex-direction: column;
     align-items: center;
@@ -373,5 +451,311 @@ body {
   .mobile-bottom-nav-link.is-active {
     color: #1900ff;
     background: #f0effc;
+  }
+
+  .mobile-live-badge {
+    position: absolute;
+    top: 2px;
+    right: 12px;
+    display: inline-flex;
+    min-width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #fff;
+    border-radius: 999px;
+    padding: 0 4px;
+    background: #e11d48;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+  }
+}
+
+/* Main dashboard styling follows the mobile design reference. */
+@media (max-width: 767px) {
+  .mobile-main-dashboard {
+    height: auto;
+    min-height: 100dvh;
+    padding: 8px 8px calc(100px + env(safe-area-inset-bottom));
+    background: #f0f0f0;
+  }
+
+  .mobile-main-dashboard .mobile-dashboard-header {
+    padding: 0;
+    background: transparent;
+  }
+
+  .mobile-main-dashboard .mobile-dashboard-header > div:first-child {
+    height: 40px;
+    padding-top: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-header-bar {
+    width: 100%;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #010158;
+  }
+
+  .mobile-main-dashboard .dashboard-header-actions {
+    gap: 4px;
+    padding-right: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-header-actions > div > svg,
+  .mobile-main-dashboard .dashboard-header-actions > div > button {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #010158;
+    color: white;
+  }
+
+  .mobile-main-dashboard .dashboard-header-actions > div > svg {
+    padding: 10px;
+  }
+
+  .mobile-main-dashboard .dashboard-header-actions > div:first-child > svg {
+    background: #ff9001;
+    color: #010158;
+  }
+
+  .mobile-main-dashboard .dashboard-header-actions > div > button svg {
+    color: white;
+    font-size: 22px;
+  }
+
+  .mobile-main-dashboard .mobile-dashboard-header .mt-16 {
+    margin-top: 20px;
+  }
+
+  .mobile-main-dashboard .mobile-dashboard-header .text-xl.sm\:text-3xl {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  .mobile-main-dashboard .mobile-dashboard-header form {
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid #aca9ff;
+    border-radius: 16px;
+    background: #f2f2f2;
+  }
+
+  .mobile-main-dashboard .mobile-dashboard-header form input {
+    background: transparent;
+  }
+
+  .mobile-main-dashboard .mobile-dashboard-header form button {
+    height: 40px;
+    border-radius: 16px;
+  }
+
+  .mobile-main-dashboard .dashboard-categories {
+    gap: 12px;
+    margin: 16px 0;
+    padding: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-categories > div:first-child {
+    display: none;
+  }
+
+  .mobile-main-dashboard .dashboard-categories > div:nth-child(2) {
+    gap: 8px;
+    padding: 0 0 4px;
+  }
+
+  .mobile-main-dashboard .dashboard-categories button {
+    width: auto;
+    height: 40px;
+    padding: 8px 16px;
+    border-radius: 16px;
+    background: transparent;
+    font-size: 12px;
+    color: #010158;
+  }
+
+  .mobile-main-dashboard .dashboard-categories > div:last-child {
+    padding: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-client-grid {
+    gap: 16px;
+    margin: 16px 0 0;
+    padding: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-client-grid > div {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-client-grid > div:nth-child(n + 3) {
+    background: transparent;
+  }
+
+  .mobile-main-dashboard .dashboard-sidebar-stack {
+    width: 100%;
+  }
+
+  .mobile-main-dashboard .dashboard-sidebar-stack > div:first-child {
+    display: none;
+  }
+
+  .mobile-main-dashboard .dashboard-sidebar {
+    width: 100%;
+    min-height: 0;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 6px;
+  }
+
+  .mobile-main-dashboard .dashboard-sidebar > div,
+  .mobile-main-dashboard .dashboard-sidebar > div > div {
+    width: auto;
+    flex-shrink: 0;
+    flex-direction: row;
+    padding: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-sidebar .border,
+  .mobile-main-dashboard .dashboard-sidebar button > div {
+    display: none;
+  }
+
+  .mobile-main-dashboard .dashboard-sidebar button {
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+  }
+
+  .mobile-main-dashboard .dashboard-sidebar button svg {
+    font-size: 24px;
+  }
+
+  .mobile-main-dashboard .dashboard-anxiety-card {
+    isolation: isolate;
+    padding: 16px;
+  }
+
+  .mobile-main-dashboard .dashboard-anxiety-card > div:nth-child(2) {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .mobile-main-dashboard .dashboard-anxiety-card > div:nth-child(2) > div {
+    width: 50%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-anxiety-card p {
+    margin-top: 0;
+    font-size: 14px;
+  }
+
+  .mobile-main-dashboard .dashboard-anxiety-card button {
+    height: 40px;
+    margin-top: 16px;
+    padding: 8px;
+    border-radius: 16px;
+    font-size: 12px;
+  }
+
+  .mobile-main-dashboard .dashboard-anxiety-card .group > div {
+    width: 116px;
+    height: 116px;
+    margin-left: 0;
+    border-radius: 50%;
+  }
+
+  .mobile-main-dashboard .dashboard-anxiety-card .group > div:last-child {
+    bottom: -80px;
+    left: 16px;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-content {
+    gap: 16px;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid > div {
+    min-width: 0;
+    min-height: 0;
+    grid-column: 1 / -1;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid .overflow-auto {
+    position: relative;
+    max-height: 240px;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid .h-70 > .flex:first-child {
+    gap: 8px;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid .h-70 > .flex:first-child button {
+    flex-shrink: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid .max-h-56 > div {
+    flex-wrap: wrap;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid .max-h-56 > div > div:last-child {
+    margin-left: auto;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid > div:nth-child(2) > .flex {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid .h-16 {
+    height: auto;
+    min-height: 64px;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid .h-70 {
+    height: auto;
+    min-height: 120px;
+    max-height: 320px;
+    border-radius: 16px;
+    padding: 12px;
+  }
+
+  .mobile-main-dashboard .mobile-calendar .MuiStack-root {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mobile-main-dashboard .mobile-calendar .MuiDayCalendar-weekContainer > div {
+    width: calc(100% / 7);
+    height: 32px;
+    margin: 0;
+  }
+
+  .mobile-main-dashboard .dashboard-professional-grid button.h-20,
+  .mobile-main-dashboard .dashboard-client-grid button.h-20 {
+    height: auto;
+    min-height: 64px;
+    white-space: normal;
+    font-size: 20px;
   }
 }

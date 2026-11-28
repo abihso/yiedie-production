@@ -20,10 +20,11 @@ import RepostIcon from "@iconify-react/hugeicons/repost";
 import SaveAddIcon from "@iconify-react/reicon/save-add";
 import ShareOutlineIcon from "@iconify-react/cuida/share-outline";
 import SearchIcon from "@iconify-react/glyphs/search";
-import { useEffect, useRef, useState } from "react";
-import { api, normalizeMediaUrl, type User } from "../../../lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, normalizeMediaUrl, type Post, type User } from "../../../lib/api";
 import { MobileBottomNav } from "../../../components/mobile-bottom-nav";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCalls } from "../../../features/calls/call-context";
 
 import {
   Select,
@@ -90,7 +91,9 @@ const Feeds = () => {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [feedError, setFeedError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { socket } = useCalls();
 
   const normalizePostMediaUrl = (url?: string) =>
     url ? (normalizeMediaUrl(url) ?? url) : undefined;
@@ -100,6 +103,49 @@ const Feeds = () => {
     if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
     return String(value);
   };
+
+  const refreshPosts = useCallback(async () => {
+    try {
+      const response = await api.posts();
+      const loadedPosts = response.posts.map((post: Post) => ({
+        id: post.id,
+        authorName: post.author?.fullName ?? "Community member",
+        authorAvatarUrl: post.author?.avatarUrl,
+        authorHandle: `@${(post.author?.fullName ?? "member")
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, "")}`,
+        message: post.body || "Shared an update with the community.",
+        mediaType: post.mediaType ?? undefined,
+        mediaUrl: post.mediaUrl
+          ? (normalizeMediaUrl(post.mediaUrl) ?? post.mediaUrl)
+          : undefined,
+        createdAt: new Date(post.createdAt).toLocaleString(),
+        likes: Number(post.likes ?? 0),
+        liked: Boolean(post.liked),
+        comments: (post.comments ?? []).map((comment) => ({
+          id: comment.id,
+          authorName: comment.author?.fullName ?? "Community member",
+          authorAvatarUrl: comment.author?.avatarUrl,
+          body: comment.body,
+          createdAt: new Date(comment.createdAt).toLocaleString(),
+        })),
+        reposts: Number(post.reposts ?? 0),
+        reposted: Boolean(post.reposted),
+        saved: Boolean(post.saved),
+        saves: Number(post.saves ?? 0),
+        shares: 0,
+      }));
+      setPosts(loadedPosts);
+      setFeedError("");
+    } catch (error) {
+      setFeedError(
+        error instanceof Error ? error.message : "Unable to refresh the feed.",
+      );
+    } finally {
+      setLoadingPosts(false);
+    }
+  }, []);
 
   useEffect(() => {
     api
@@ -114,44 +160,7 @@ const Feeds = () => {
       })
       .catch(() => setCurrentUser(null));
 
-    api
-      .posts()
-      .then((response) => {
-        const loadedPosts = response.posts.map((post) => ({
-          id: post.id,
-          authorName: post.author?.fullName ?? "Community member",
-          authorAvatarUrl: post.author?.avatarUrl,
-          authorHandle: `@${(post.author?.fullName ?? "member")
-            .trim()
-            .toLowerCase()
-            .replace(/\s+/g, "")}`,
-          message: post.body || "Shared an update with the community.",
-          mediaType: post.mediaType ?? undefined,
-          mediaUrl: normalizePostMediaUrl(post.mediaUrl),
-          createdAt: new Date(post.createdAt).toLocaleString(),
-          likes: Number(post.likes ?? 0),
-          liked: Boolean(post.liked),
-          comments: (post.comments ?? []).map((comment) => ({
-            id: comment.id,
-            authorName: comment.author?.fullName ?? "Community member",
-            authorAvatarUrl: comment.author?.avatarUrl,
-            body: comment.body,
-            createdAt: new Date(comment.createdAt).toLocaleString(),
-          })),
-          reposts: Number(post.reposts ?? 0),
-          reposted: Boolean(post.reposted),
-          saved: Boolean(post.saved),
-          saves: Number(post.saves ?? 0),
-          shares: 0,
-        }));
-        setPosts(loadedPosts);
-      })
-      .catch(() => {
-        setPosts([]);
-      })
-      .finally(() => {
-        setLoadingPosts(false);
-      });
+    void Promise.resolve().then(refreshPosts);
 
     const loadSuggestedUsers = async () => {
       try {
@@ -207,7 +216,50 @@ const Feeds = () => {
     };
 
     loadSuggestedUsers();
-  }, [currentUser?.id]);
+  }, [currentUser?.id, refreshPosts]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const refresh = () => {
+      void refreshPosts();
+    };
+    const refreshFollow = (update: {
+      followerId: string;
+      followingId: string;
+      following: boolean;
+    }) => {
+      if (update.followerId === currentUser?.id) {
+        setFollowUsers((current) =>
+          current.map((person) =>
+            person.id === update.followingId
+              ? { ...person, isFollowing: update.following }
+              : person,
+          ),
+        );
+      }
+      if (update.followingId === currentUser?.id) {
+        void api
+          .user(currentUser.id)
+          .then((profile) =>
+            setCurrentUser((current) =>
+              current?.id === profile.id ? { ...current, ...profile } : current,
+            ),
+          )
+          .catch((error) =>
+            console.error("Failed to refresh follower count:", error),
+          );
+      }
+    };
+    socket.on("feed:updated", refresh);
+    socket.on("follow:updated", refreshFollow);
+    socket.on("connect", refresh);
+    if (socket.connected) refresh();
+    return () => {
+      socket.off("feed:updated", refresh);
+      socket.off("follow:updated", refreshFollow);
+      socket.off("connect", refresh);
+    };
+  }, [currentUser?.id, refreshPosts, socket]);
 
   const handleFollowToggle = async (personId: string, isFollowing: boolean) => {
     setFollowUsers((current) =>
@@ -525,6 +577,14 @@ const Feeds = () => {
           ))}
         </div>
       </div>
+      {feedError && (
+        <p
+          role="status"
+          className="mb-2 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+        >
+          {feedError}
+        </p>
+      )}
 
       {/* Main Column Grid Container */}
       <div className="mobile-feeds-grid grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 overflow-hidden">
