@@ -146,7 +146,7 @@ export type Trends = {
   posts: Post[];
   windowHours: number;
 };
-export type FeedMode = "for-you" | "following" | "latest";
+export type FeedMode = "for-you" | "following" | "latest" | "saved";
 
 export type Post = {
   topics?: Topic[];

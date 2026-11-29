@@ -242,7 +242,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     const input = validate(
       Joi.object({
         mode: Joi.string()
-          .valid("latest", "following", "for-you")
+          .valid("latest", "following", "for-you", "saved")
           .default("latest"),
         topic: Joi.string()
           .pattern(/^[a-z-]+$/)

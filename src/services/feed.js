@@ -54,6 +54,7 @@ export async function listPosts(
         ) pt ON true
        WHERE u.deleted_at IS NULL
          AND ($2 <> 'following' OR EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = p.author_id))
+         AND ($2 <> 'saved' OR EXISTS (SELECT 1 FROM post_saves WHERE user_id = $1 AND post_id = p.id))
          AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM post_topics WHERE post_id = p.id AND topic_slug = $3))
        ORDER BY CASE WHEN $2 = 'for-you' THEN
          (1 + COALESCE(pt.affinity, 0) * 3

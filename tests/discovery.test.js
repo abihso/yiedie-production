@@ -250,6 +250,43 @@ test("trends count recent unique participants, decay, ignore private saves and e
   assert.deepEqual(await trendingTopics(f.pool), []);
 });
 
+test("saved-post feed is available to every signed-in role and stays private per user", async (t) => {
+  const f = await createFixture(t);
+  const author = await f.account("client", "Post author");
+  const clients = [
+    await f.account("client", "Saved client"),
+    await f.account("counsellor", "Saved counsellor"),
+    await f.account("client", "Saved admin"),
+  ];
+  await f.pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [
+    clients[2].id,
+  ]);
+  const posts = await Promise.all(
+    clients.map((_, index) =>
+      post(author, [], `Saved only by account ${index}`),
+    ),
+  );
+
+  for (let index = 0; index < clients.length; index++) {
+    await clients[index]
+      .request("post", `/api/posts/${posts[index].id}/save`)
+      .expect(200);
+  }
+
+  for (let index = 0; index < clients.length; index++) {
+    const saved = (
+      await clients[index].agent.get("/api/posts?mode=saved").expect(200)
+    ).body.posts;
+    assert.deepEqual(
+      saved.map((item) => item.id),
+      [posts[index].id],
+    );
+    assert.equal(saved[0].saved, true);
+  }
+
+  await clients[0].agent.get("/api/posts?mode=saved&limit=1").expect(200);
+});
+
 test("recommendations rank before pagination and fresh posts can outrank stale interest matches", async (t) => {
   const f = await createFixture(t);
   const viewer = await f.account();
