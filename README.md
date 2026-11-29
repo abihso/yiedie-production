@@ -228,3 +228,38 @@ cookie, serve the API under the frontend's site (for example, a same-origin
 npm run check
 npm test
 ```
+
+## Community discovery
+
+The server applies `012_discovery.sql` on startup. The equivalent Drizzle migration
+is `0007_discovery.sql`. Existing posts remain readable without tags; they are not
+assigned inferred topics. New posts accept up to five topic slugs, including when
+uploading media (send `topics` as a JSON array string in multipart forms).
+
+- `GET /api/discovery/preferences` returns the topic catalogue and the signed-in
+  user's saved interests. `PATCH` replaces interests with `{ "interests": ["law"] }`;
+  an empty array clears them. Mutations require the existing CSRF header.
+- `GET /api/discovery/suggested` returns ranked topics, people and posts, with
+  explanation text. It excludes self, followed accounts, admins and deleted
+  accounts from people suggestions. New accounts receive community content and
+  a mix of counsellors and community members.
+- `GET /api/discovery/trending` returns topics with at least two distinct recent
+  participants, plus the latest four posts as a quiet-community fallback.
+- `GET /api/posts?mode=for-you|following|latest&topic=law&limit=50&offset=0`
+  supports ranked, followed-author or chronological feeds and topic filtering.
+  The default mode remains `latest` for existing clients. Limits range from 1 to 50.
+
+Personal ranking uses explicit interests, the viewer's own likes and saves from
+30 days, followed authors, public engagement and post freshness. People ranking
+uses matching specialties/topics and connections through followed accounts.
+Trending uses posts, likes, reposts and comments within 24 hours with hourly decay;
+repeat comments by one person count once per post. Private saves do not enter
+trending, and no private messages, bookings or counselling notes enter discovery.
+
+In the feed, open **Suggested for you**, choose interests and save them. Add topics
+in the post composer; topic cards open a filtered feed. **For you**, **Following**
+and **Latest** have separate queries. Socket events refresh discovery, with a
+60-second refresh while the page is visible so quiet trends also expire.
+
+Run `node --test tests/discovery.test.js` for ranking, validation, filtering,
+account isolation, trend expiry and migration checks.

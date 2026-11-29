@@ -1,3 +1,5 @@
+import { listPosts } from "../services/feed.js";
+import { topicListSchema, validateTopics } from "../services/discovery.js";
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import Joi from "joi";
@@ -73,6 +75,7 @@ const commentSchema = Joi.object({
 }).unknown(false);
 
 const postSchema = Joi.object({
+  topics: topicListSchema.max(5).default([]),
   body: Joi.string().trim().max(4000).allow("").default(""),
   mediaType: Joi.string().valid("image", "video").allow(null).default(null),
   mediaUrl: Joi.string()
@@ -236,99 +239,20 @@ export function socialRoutes({ pool, io, uploadStorage }) {
   }
 
   router.get("/posts", async (req, res) => {
-    const { rows } = await pool.query(
-      `WITH like_counts AS (
-          SELECT post_id, COUNT(*)::int AS likes
-          FROM post_likes
-          GROUP BY post_id
-        ),
-        repost_counts AS (
-          SELECT post_id, COUNT(*)::int AS reposts
-          FROM post_reposts
-          GROUP BY post_id
-        ),
-        save_counts AS (
-          SELECT post_id, COUNT(*)::int AS saves
-          FROM post_saves
-          GROUP BY post_id
-        )
-      SELECT p.id, p.body, p.media_type AS "mediaType", p.media_url AS "mediaUrl", p.created_at AS "createdAt",
-             u.id AS "authorId", u.full_name AS "authorFullName", u.role AS "authorRole",
-             u.avatar_url AS "authorAvatarUrl",
-             COALESCE(lc.likes, 0) AS likes,
-             COALESCE(rc.reposts, 0) AS reposts,
-             COALESCE(sc.saves, 0) AS saves,
-             EXISTS (
-               SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1
-             ) AS liked,
-             EXISTS (
-               SELECT 1 FROM post_reposts pr WHERE pr.post_id = p.id AND pr.user_id = $1
-             ) AS reposted,
-             EXISTS (
-               SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1
-             ) AS saved
-        FROM posts p
-        JOIN users u ON u.id = p.author_id
-        LEFT JOIN like_counts lc ON lc.post_id = p.id
-        LEFT JOIN repost_counts rc ON rc.post_id = p.id
-        LEFT JOIN save_counts sc ON sc.post_id = p.id
-       ORDER BY p.created_at DESC, p.id DESC
-       LIMIT 50`,
-      [req.user.id],
+    const input = validate(
+      Joi.object({
+        mode: Joi.string()
+          .valid("latest", "following", "for-you")
+          .default("latest"),
+        topic: Joi.string()
+          .pattern(/^[a-z-]+$/)
+          .max(80),
+        limit: Joi.number().integer().min(1).max(50).default(50),
+        offset: Joi.number().integer().min(0).max(100000).default(0),
+      }),
+      req.query,
     );
-
-    const postIds = rows.map((row) => row.id);
-    const commentsByPost = new Map();
-    if (postIds.length) {
-      const { rows: commentRows } = await pool.query(
-        `SELECT c.id, c.post_id AS "postId", c.body, c.created_at AS "createdAt",
-                u.id AS "authorId", u.full_name AS "authorFullName", u.role AS "authorRole",
-                u.avatar_url AS "authorAvatarUrl"
-           FROM post_comments c
-           JOIN users u ON u.id = c.author_id
-          WHERE c.post_id = ANY($1)
-          ORDER BY c.created_at ASC, c.id`,
-        [postIds],
-      );
-      for (const comment of commentRows) {
-        const list = commentsByPost.get(comment.postId) ?? [];
-        list.push({
-          id: comment.id,
-          body: comment.body,
-          createdAt: comment.createdAt,
-          author: {
-            id: comment.authorId,
-            fullName: comment.authorFullName,
-            role: comment.authorRole,
-            avatarUrl: comment.authorAvatarUrl,
-          },
-        });
-        commentsByPost.set(comment.postId, list);
-      }
-    }
-
-    res.json({
-      posts: rows.map((row) => ({
-        id: row.id,
-        body: row.body,
-        mediaType: row.mediaType,
-        mediaUrl: row.mediaUrl,
-        createdAt: row.createdAt,
-        likes: Number(row.likes ?? 0),
-        liked: Boolean(row.liked),
-        comments: commentsByPost.get(row.id) ?? [],
-        reposts: Number(row.reposts ?? 0),
-        reposted: Boolean(row.reposted),
-        saves: Number(row.saves ?? 0),
-        saved: Boolean(row.saved),
-        author: {
-          id: row.authorId,
-          fullName: row.authorFullName,
-          role: row.authorRole,
-          avatarUrl: row.authorAvatarUrl,
-        },
-      })),
-    });
+    res.json(await listPosts(pool, req.user.id, input));
   });
 
   router.post("/posts/:id/like", async (req, res) => {
@@ -457,8 +381,14 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     "/posts",
     postUpload(uploadStorage).single("media"),
     async (req, res) => {
-      console.log("hit")
       const payload = req.body ?? {};
+      if (typeof payload.topics === "string") {
+        try {
+          payload.topics = JSON.parse(payload.topics);
+        } catch {
+          throw new AppError(400, "INVALID_TOPICS", "Topics must be an array.");
+        }
+      }
       const mediaType = req.file
         ? req.file.mimetype.startsWith("video/")
           ? "video"
@@ -466,29 +396,39 @@ export function socialRoutes({ pool, io, uploadStorage }) {
         : (payload.mediaType ?? null);
       const mediaUrl = req.file ? "upload-pending" : (payload.mediaUrl ?? "");
       const input = validate(postSchema, {
+        topics: payload.topics ?? [],
         body: payload.body ?? "",
         mediaType,
         mediaUrl,
       });
 
+      await validateTopics(pool, input.topics);
       const stored = req.file
         ? await uploadStorage.save(req.file, "public")
         : null;
       if (stored) input.mediaUrl = stored.url;
       let result;
       try {
-        result = await pool.query(
-          `INSERT INTO posts (id, author_id, body, media_type, media_url)
+        result = await transaction(pool, async (client) => {
+          const created = await client.query(
+            `INSERT INTO posts (id, author_id, body, media_type, media_url)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id, body, media_type AS "mediaType", media_url AS "mediaUrl", created_at AS "createdAt"`,
-          [
-            randomUUID(),
-            req.user.id,
-            input.body ?? "",
-            input.mediaType ?? null,
-            input.mediaUrl || null,
-          ],
-        );
+            [
+              randomUUID(),
+              req.user.id,
+              input.body ?? "",
+              input.mediaType ?? null,
+              input.mediaUrl || null,
+            ],
+          );
+          if (input.topics.length)
+            await client.query(
+              "INSERT INTO post_topics (post_id, topic_slug) SELECT $1, unnest($2::text[])",
+              [created.rows[0].id, input.topics],
+            );
+          return created;
+        });
       } catch (error) {
         // console.error("Error creating post:", error);
         if (stored) await uploadStorage.remove(stored.key).catch(() => {});
@@ -499,6 +439,12 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       res.status(201).json({
         post: {
           ...post,
+          topics: (
+            await pool.query(
+              "SELECT slug, title FROM topics WHERE slug = ANY($1::text[]) ORDER BY title",
+              [input.topics],
+            )
+          ).rows,
           author: {
             id: req.user.id,
             fullName: req.user.fullName,
@@ -588,17 +534,21 @@ export function socialRoutes({ pool, io, uploadStorage }) {
           [result.id, userId, members],
         );
         if (input.kind === "direct") {
-          await client.query(`UPDATE conversation_members SET inbox_state = 'pending'
+          await client.query(
+            `UPDATE conversation_members SET inbox_state = 'pending'
             WHERE conversation_id = $1 AND user_id <> $2
               AND NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = user_id AND following_id = $2)`,
-          [result.id, userId]);
+            [result.id, userId],
+          );
         }
         return { conversation: result, created: true };
       },
     );
 
     const members = await conversationMembers(pool, conversation.id);
-    const { rows: [membership] } = await pool.query(
+    const {
+      rows: [membership],
+    } = await pool.query(
       'SELECT inbox_state AS "inboxState" FROM conversation_members WHERE conversation_id = $1 AND user_id = $2',
       [conversation.id, userId],
     );
@@ -644,22 +594,39 @@ export function socialRoutes({ pool, io, uploadStorage }) {
 
   router.patch("/conversations/:id/inbox", async (req, res) => {
     const conversationId = uuid(req.params.id);
-    const { state } = validate(Joi.object({ state: Joi.string().valid("accepted", "dismissed").required() }), req.body);
+    const { state } = validate(
+      Joi.object({
+        state: Joi.string().valid("accepted", "dismissed").required(),
+      }),
+      req.body,
+    );
     await assertConversationMember(pool, conversationId, req.user.id);
-    await pool.query('UPDATE conversation_members SET inbox_state = $3 WHERE conversation_id = $1 AND user_id = $2',
-      [conversationId, req.user.id, state]);
-    io.to(`user:${req.user.id}`).emit("conversation:updated", { id: conversationId });
+    await pool.query(
+      "UPDATE conversation_members SET inbox_state = $3 WHERE conversation_id = $1 AND user_id = $2",
+      [conversationId, req.user.id, state],
+    );
+    io.to(`user:${req.user.id}`).emit("conversation:updated", {
+      id: conversationId,
+    });
     res.json({ inboxState: state });
   });
 
   router.post("/conversations/:id/read", async (req, res) => {
     const conversationId = uuid(req.params.id);
-    const { messageId } = validate(Joi.object({ messageId: Joi.string().uuid().required() }), req.body);
+    const { messageId } = validate(
+      Joi.object({ messageId: Joi.string().uuid().required() }),
+      req.body,
+    );
     await assertConversationMember(pool, conversationId, req.user.id);
-    await pool.query(`UPDATE conversation_members SET last_read_at = GREATEST(last_read_at,
+    await pool.query(
+      `UPDATE conversation_members SET last_read_at = GREATEST(last_read_at,
       (SELECT created_at FROM messages WHERE id = $3 AND conversation_id = $1))
-      WHERE conversation_id = $1 AND user_id = $2`, [conversationId, req.user.id, messageId]);
-    io.to(`user:${req.user.id}`).emit("conversation:updated", { id: conversationId });
+      WHERE conversation_id = $1 AND user_id = $2`,
+      [conversationId, req.user.id, messageId],
+    );
+    io.to(`user:${req.user.id}`).emit("conversation:updated", {
+      id: conversationId,
+    });
     res.status(204).send();
   });
 
@@ -679,7 +646,10 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       [conversationId, input.title],
     );
     const recipients = await conversationMembers(pool, conversationId);
-    io.to(recipients.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
+    io.to(recipients.map(({ id }) => `user:${id}`)).emit(
+      "conversation:updated",
+      { id: conversationId },
+    );
     res.json({
       conversation: {
         ...rows[0],
@@ -712,7 +682,9 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       );
     }
     const members = await conversationMembers(pool, conversationId);
-    io.to(members.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
+    io.to(members.map(({ id }) => `user:${id}`)).emit("conversation:updated", {
+      id: conversationId,
+    });
     io.to(`user:${memberId}`).emit("conversation:new", {
       id: conversationId,
       kind: "group",
@@ -753,7 +725,10 @@ export function socialRoutes({ pool, io, uploadStorage }) {
         "That user is not a member of this group.",
       );
     }
-    io.to(recipients.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
+    io.to(recipients.map(({ id }) => `user:${id}`)).emit(
+      "conversation:updated",
+      { id: conversationId },
+    );
     res.status(204).send();
   });
 
@@ -772,7 +747,10 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     await pool.query("DELETE FROM conversations WHERE id = $1", [
       conversationId,
     ]);
-    io.to(recipients.map(({ id }) => `user:${id}`)).emit("conversation:updated", { id: conversationId });
+    io.to(recipients.map(({ id }) => `user:${id}`)).emit(
+      "conversation:updated",
+      { id: conversationId },
+    );
     res.status(204).send();
   });
 

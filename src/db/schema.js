@@ -166,7 +166,10 @@ export const conversationMembers = pgTable(
   (table) => [
     primaryKey({ columns: [table.conversationId, table.userId] }),
     index("conversation_members_user").on(table.userId),
-    check("conversation_members_inbox_state_check", sql`${table.inboxState} in ('pending', 'accepted', 'dismissed')`),
+    check(
+      "conversation_members_inbox_state_check",
+      sql`${table.inboxState} in ('pending', 'accepted', 'dismissed')`,
+    ),
     check(
       "conversation_members_role_check",
       sql`${table.role} in ('owner', 'member')`,
@@ -329,6 +332,40 @@ export const postSaves = pgTable(
     createdAt,
   },
   (table) => [primaryKey({ columns: [table.userId, table.postId] })],
+);
+
+export const topics = pgTable("topics", {
+  slug: text("slug").primaryKey(),
+  title: text("title").notNull(),
+});
+
+export const userInterests = pgTable(
+  "user_interests",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    topicSlug: text("topic_slug")
+      .notNull()
+      .references(() => topics.slug, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.topicSlug] })],
+);
+
+export const postTopics = pgTable(
+  "post_topics",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    topicSlug: text("topic_slug")
+      .notNull()
+      .references(() => topics.slug, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.postId, table.topicSlug] }),
+    index("post_topics_topic").on(table.topicSlug, table.postId),
+  ],
 );
 
 export const userSessions = pgTable(

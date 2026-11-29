@@ -12,6 +12,7 @@ import { csrfProtection, requireAuth } from "./middleware/auth.js";
 import { authRoutes } from "./routes/auth.js";
 import { userRoutes } from "./routes/users.js";
 import { bookingRoutes, counsellorRoutes } from "./routes/bookings.js";
+import { discoveryRoutes } from "./routes/discovery.js";
 import { socialRoutes } from "./routes/social.js";
 import { callRoutes } from "./routes/calls.js";
 import { attachRealtime } from "./realtime/index.js";
@@ -132,6 +133,7 @@ export function createApplication({ pool, config, sessionStore, frontendDirector
   app.use("/api/counsellors", counsellorRoutes({ pool, io }));
   app.use("/api/bookings", bookingRoutes({ pool, io }));
   app.use("/api/calls", callRoutes({ pool, io, config }));
+  app.use("/api/discovery", discoveryRoutes({ pool, io }));
   app.use("/api", socialRoutes({ pool, io, uploadStorage }));
   if (config.enableDemo) {
     app.use(

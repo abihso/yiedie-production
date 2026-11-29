@@ -129,7 +129,28 @@ export type PostComment = {
   };
 };
 
+export type Topic = { slug: string; title: string };
+export type DiscoveryTopic = Topic & {
+  postCount: number;
+  participants?: number;
+  reason?: string;
+};
+export type SuggestedPerson = User & { reason: string };
+export type Suggestions = {
+  topics: DiscoveryTopic[];
+  people: SuggestedPerson[];
+  posts: Post[];
+};
+export type Trends = {
+  topics: DiscoveryTopic[];
+  posts: Post[];
+  windowHours: number;
+};
+export type FeedMode = "for-you" | "following" | "latest";
+
 export type Post = {
+  topics?: Topic[];
+  reason?: string;
   id: string;
   body: string;
   mediaType?: "image" | "video";
@@ -156,9 +177,7 @@ type ApiErrorResponse = {
 
 async function readResponse<T>(response: Response): Promise<T> {
   const body = (await response.json().catch(() => null)) as
-    | T
-    | ApiErrorResponse
-    | null;
+    T | ApiErrorResponse | null;
   if (!response.ok) {
     const message =
       (body as ApiErrorResponse | null)?.error?.message ??
@@ -173,11 +192,7 @@ async function getCsrfToken(): Promise<string> {
     credentials: "include",
   });
   const body = await readResponse<{ csrfToken?: unknown } | null>(response);
-  if (
-    !body ||
-    typeof body.csrfToken !== "string" ||
-    !body.csrfToken
-  ) {
+  if (!body || typeof body.csrfToken !== "string" || !body.csrfToken) {
     throw new Error("The CSRF endpoint did not return a valid token.");
   }
   return body.csrfToken;
@@ -315,7 +330,9 @@ export const api = {
       method: "DELETE",
     }),
   bookings: (offset = 0, limit = 20) =>
-    request<{ bookings: Booking[] }>(`/bookings?offset=${offset}&limit=${limit}`),
+    request<{ bookings: Booking[] }>(
+      `/bookings?offset=${offset}&limit=${limit}`,
+    ),
   updateBookingStatus: (id: string, status: Booking["status"]) =>
     request<{ booking: Booking }>(
       `/bookings/${encodeURIComponent(id)}/status`,
@@ -330,37 +347,60 @@ export const api = {
       body: JSON.stringify({ slotId, note }),
     }),
   conversations: (offset = 0, limit = 100) =>
-    request<{ conversations: Conversation[] }>(`/conversations?offset=${offset}&limit=${limit}`),
+    request<{ conversations: Conversation[] }>(
+      `/conversations?offset=${offset}&limit=${limit}`,
+    ),
   following: (userId: string, offset = 0) =>
-    request<{ users: User[] }>(`/users/${encodeURIComponent(userId)}/following?limit=100&offset=${offset}`),
+    request<{ users: User[] }>(
+      `/users/${encodeURIComponent(userId)}/following?limit=100&offset=${offset}`,
+    ),
   directConversation: (memberId: string) =>
     request<{ conversation: Conversation }>("/conversations", {
-      method: "POST", body: JSON.stringify({ kind: "direct", memberIds: [memberId] }),
+      method: "POST",
+      body: JSON.stringify({ kind: "direct", memberIds: [memberId] }),
     }),
   updateInbox: (id: string, state: "accepted" | "dismissed") =>
-    request<{ inboxState: Conversation["inboxState"] }>(`/conversations/${encodeURIComponent(id)}/inbox`, {
-      method: "PATCH", body: JSON.stringify({ state }),
-    }),
+    request<{ inboxState: Conversation["inboxState"] }>(
+      `/conversations/${encodeURIComponent(id)}/inbox`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ state }),
+      },
+    ),
   readConversation: (id: string, messageId: string) =>
     request<void>(`/conversations/${encodeURIComponent(id)}/read`, {
-      method: "POST", body: JSON.stringify({ messageId }),
+      method: "POST",
+      body: JSON.stringify({ messageId }),
     }),
   messages: (id: string, before?: string) =>
-    request<{ messages: ChatMessage[] }>(`/conversations/${encodeURIComponent(id)}/messages?limit=50${before ? `&before=${encodeURIComponent(before)}` : ""}`),
+    request<{ messages: ChatMessage[] }>(
+      `/conversations/${encodeURIComponent(id)}/messages?limit=50${before ? `&before=${encodeURIComponent(before)}` : ""}`,
+    ),
   sendMessage: (id: string, body: string, file?: File) => {
     if (file) {
       const form = new FormData();
       form.append("body", body);
       form.append("file", file);
-      return request<{ message: ChatMessage }>(`/conversations/${encodeURIComponent(id)}/messages/attachment`, { method: "POST", body: form });
+      return request<{ message: ChatMessage }>(
+        `/conversations/${encodeURIComponent(id)}/messages/attachment`,
+        { method: "POST", body: form },
+      );
     }
-    return request<{ message: ChatMessage }>(`/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: JSON.stringify({ body }) });
+    return request<{ message: ChatMessage }>(
+      `/conversations/${encodeURIComponent(id)}/messages`,
+      { method: "POST", body: JSON.stringify({ body }) },
+    );
   },
   reactToMessage: (id: string, messageId: string, emoji: string) =>
-    request<{ active: boolean; userId: string; emoji: string }>(`/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/reactions`, {
-      method: "POST", body: JSON.stringify({ emoji }),
-    }),
-  callHistory: (offset = 0) => request<{ calls: CallRoom[] }>(`/calls?limit=50&offset=${offset}`),
+    request<{ active: boolean; userId: string; emoji: string }>(
+      `/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/reactions`,
+      {
+        method: "POST",
+        body: JSON.stringify({ emoji }),
+      },
+    ),
+  callHistory: (offset = 0) =>
+    request<{ calls: CallRoom[] }>(`/calls?limit=50&offset=${offset}`),
   createGroup: (title: string, memberIds: string[]) =>
     request<{ conversation: Conversation }>("/conversations", {
       method: "POST",
@@ -391,7 +431,28 @@ export const api = {
     request<void>(`/conversations/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
-  posts: () => request<{ posts: Post[] }>("/posts"),
+  posts: (
+    options: {
+      mode?: FeedMode;
+      topic?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+  ) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(options))
+      if (value !== undefined) query.set(key, String(value));
+    return request<{ posts: Post[] }>(`/posts?${query}`);
+  },
+  discoveryPreferences: () =>
+    request<{ topics: Topic[]; interests: string[] }>("/discovery/preferences"),
+  saveInterests: (interests: string[]) =>
+    request<{ interests: string[] }>("/discovery/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ interests }),
+    }),
+  suggestions: () => request<Suggestions>("/discovery/suggested"),
+  trends: () => request<Trends>("/discovery/trending"),
   likePost: (postId: string) =>
     request<{ liked: boolean; likes: number }>(`/posts/${postId}/like`, {
       method: "POST",
@@ -410,6 +471,7 @@ export const api = {
       method: "POST",
     }),
   createPost: (input: {
+    topics?: string[];
     body?: string;
     mediaType?: "image" | "video";
     mediaUrl?: string;
@@ -418,6 +480,7 @@ export const api = {
     if (input.mediaFile) {
       const formData = new FormData();
       formData.append("body", input.body ?? "");
+      formData.append("topics", JSON.stringify(input.topics ?? []));
       if (input.mediaType) formData.append("mediaType", input.mediaType);
       formData.append("media", input.mediaFile);
       return request<{ post: Post }>("/posts", {
@@ -429,6 +492,7 @@ export const api = {
     return request<{ post: Post }>("/posts", {
       method: "POST",
       body: JSON.stringify({
+        topics: input.topics ?? [],
         body: input.body ?? "",
         mediaType: input.mediaType ?? null,
         mediaUrl: input.mediaUrl ?? "",
