@@ -34,6 +34,7 @@ import {
   SuggestedPeople,
 } from "./discovery-panels";
 import { MobileBottomNav } from "../../../components/mobile-bottom-nav";
+import FeedsMobile from "../../../components/feeds-mobile";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCalls } from "../../../features/calls/call-context";
 
@@ -771,7 +772,52 @@ const Feeds = () => {
   });
 
   return (
-    <div className="mobile-feeds h-screen flex flex-col p-2 sm:p-4 overflow-hidden">
+    <div className="mobile-feeds min-h-screen sm:h-screen flex flex-col p-2 sm:p-4 overflow-y-auto sm:overflow-hidden">
+      <div className="sm:hidden">
+        <FeedsMobile
+          posts={visiblePosts}
+          loadingPosts={loadingPosts}
+          hasMorePosts={hasMorePosts}
+          loadingMorePosts={loadingMorePosts}
+          currentUser={currentUser}
+          feedMode={feedMode}
+          feedSearch={feedSearch}
+          setFeedSearch={setFeedSearch}
+          onModeChange={(mode) => {
+            if (mode === feedMode && !topicFilter) return;
+            postRequest.current++;
+            setPosts([]);
+            setLoadingPosts(true);
+            setTopicFilter(null);
+            setSelectedStatus("feeds");
+            setFeedMode(mode);
+          }}
+          onLoadMore={() => void loadMorePosts()}
+          onLike={(postId) => void handleLikeToggle(postId)}
+          onRepost={(postId) => void handleRepostToggle(postId)}
+          onSave={(postId) => void handleSaveToggle(postId)}
+          onShare={(postId) => void handleShare(postId)}
+          expandedComments={expandedComments}
+          onToggleComments={(postId) =>
+            setExpandedComments((current) => ({
+              ...current,
+              [postId]: !current[postId],
+            }))
+          }
+          commentDrafts={commentDrafts}
+          onCommentDraftChange={handleCommentDraftChange}
+          onAddComment={(postId) => void handleAddComment(postId)}
+          composerText={composerText}
+          onComposerTextChange={setComposerText}
+          composerMediaUrl={composerMediaUrl}
+          composerMediaType={composerMediaType}
+          onSelectMedia={handleSelectMedia}
+          creatingPost={creatingPost}
+          postError={feedError}
+          onCreatePost={handleCreatePost}
+        />
+      </div>
+      <div className="hidden sm:contents">
       {/*  Header */}
       <div className="relative flex flex-col sm:flex-row justify-center items-center gap-2 mb-3 shrink-0">
         <p
@@ -1616,9 +1662,9 @@ const Feeds = () => {
                     : "Trending conversations"}
                 </h2>
                 {loadingUsers ? (
-                  <p className="text-sm text-gray-500">
-                    Loading conversations…
-                  </p>
+                  <div role="status" aria-label="Loading topics" className="space-y-2">
+                    {[0, 1, 2].map((item) => <Skeleton key={item} className="h-10 w-full rounded-xl" />)}
+                  </div>
                 ) : (
                   <TopicCards
                     topics={
@@ -1639,7 +1685,9 @@ const Feeds = () => {
                 <section className="rounded-2xl border border-color1 bg-white p-5">
                   <h2 className="mb-3 font-bold">People to follow</h2>
                   {loadingUsers ? (
-                    <p className="text-sm text-gray-500">Finding people…</p>
+                    <div role="status" aria-label="Loading suggested people" className="space-y-3">
+                      {[0, 1, 2].map((item) => <div key={item} className="flex items-center gap-2"><Skeleton className="h-9 w-9 rounded-full" /><Skeleton className="h-3 flex-1" /><Skeleton className="h-7 w-16 rounded-lg" /></div>)}
+                    </div>
                   ) : (
                     <SuggestedPeople
                       people={followUsers}
@@ -1656,7 +1704,9 @@ const Feeds = () => {
                     : "Latest community updates"}
                 </h2>
                 {loadingUsers ? (
-                  <p className="text-sm text-gray-500">Loading posts…</p>
+                  <div role="status" aria-label="Loading discovery posts" className="space-y-3">
+                    {[0, 1].map((item) => <div key={item} className="rounded-xl border p-3"><Skeleton className="h-3 w-32" /><Skeleton className="mt-3 h-3 w-full" /><Skeleton className="mt-2 h-3 w-4/5" /></div>)}
+                  </div>
                 ) : (
                   <DiscoveryPosts
                     posts={
@@ -1718,11 +1768,7 @@ const Feeds = () => {
             </button>
             <div className="flex flex-col gap-3 px-2 py-3">
               {!suggestedTopics.length && (
-                <p className="text-xs text-gray-500">
-                  {loadingUsers
-                    ? "Loading topics…"
-                    : "Explore and choose your interests."}
-                </p>
+                loadingUsers ? <div role="status" aria-label="Loading topics" className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-8 w-full" />)}</div> : <p className="text-xs text-gray-500">Explore and choose your interests.</p>
               )}
               {suggestedTopics.slice(0, 3).map((item) => (
                 <button
@@ -1758,11 +1804,7 @@ const Feeds = () => {
             </button>
             <div className="flex flex-col gap-3 px-2 py-3">
               {!trendingTopics.length && (
-                <p className="text-xs text-gray-500">
-                  {loadingUsers
-                    ? "Loading trends…"
-                    : "No trending conversations yet."}
-                </p>
+                loadingUsers ? <div role="status" aria-label="Loading trends" className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-8 w-full" />)}</div> : <p className="text-xs text-gray-500">No trending conversations yet.</p>
               )}
               {trendingTopics.slice(0, 3).map((item) => (
                 <button
@@ -1793,7 +1835,7 @@ const Feeds = () => {
             </div>
             <div className="flex flex-col gap-3 px-2 py-3">
               {loadingUsers ? (
-                <p className="text-[10px] text-gray-500">Loading people...</p>
+                <div role="status" aria-label="Loading people to follow" className="space-y-3">{[0, 1, 2].map((item) => <div key={item} className="flex items-center gap-2"><Skeleton className="h-8 w-8 rounded-full" /><Skeleton className="h-3 flex-1" /><Skeleton className="h-6 w-14 rounded-lg" /></div>)}</div>
               ) : followUsers.length > 0 ? (
                 followUsers.slice(0, 9).map((person) => (
                   <div
@@ -1851,6 +1893,7 @@ const Feeds = () => {
             </div>
           </div>
         </div>
+      </div>
       </div>
       <MobileBottomNav />
     </div>

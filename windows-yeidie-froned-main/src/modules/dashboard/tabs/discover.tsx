@@ -2,6 +2,7 @@ import { Images } from "../../../assets/images";
 import SearchFillIcon from "@iconify-react/ri/search-fill";
 import LocationIcon from "@iconify-react/duo-icons/location";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import MenuDots16Icon from "@iconify-react/qlementine-icons/menu-dots-16";
 import ShareOutlineIcon from "@iconify-react/cuida/share-outline";
@@ -150,9 +151,22 @@ const Discover = () => {
             {/* Posts Grid Container */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#f3f7ff] md:col-span-8 lg:col-span-9 xl:col-span-10 border border-[#A19EFF] rounded-2xl p-3 sm:p-5">
               {loadingCounsellors ? (
-                <p className="col-span-full p-6 text-center text-sm text-gray-500">
-                  Loading counsellors...
-                </p>
+                <div role="status" aria-label="Loading counsellors" className="col-span-full grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {[0, 1, 2, 3].map((item) => (
+                    <div key={item} className="overflow-hidden rounded-2xl border border-[#A19EFF] bg-white p-3">
+                      <Skeleton className="h-48 w-full rounded-2xl sm:h-56" />
+                      <div className="mt-3 flex items-center gap-2">
+                        <Skeleton className="h-9 w-9 rounded-full" />
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-3 w-32 max-w-full" />
+                          <Skeleton className="h-2.5 w-20" />
+                        </div>
+                      </div>
+                      <Skeleton className="mt-4 h-3 w-full" />
+                      <Skeleton className="mt-2 h-9 w-28 rounded-full" />
+                    </div>
+                  ))}
+                </div>
               ) : counsellors.length === 0 ? (
                 <p className="col-span-full p-6 text-center text-sm text-gray-500">
                   No counsellors are available yet.

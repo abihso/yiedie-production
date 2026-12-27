@@ -1,5 +1,6 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Edit, LoaderCircle, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -283,13 +284,17 @@ function Profile() {
 
             <div className="mt-4 flex min-h-24 items-center gap-3 rounded-2xl border border-[#D5E7FF] bg-[#EBF3FF] px-4 py-3 shadow-sm sm:px-7">
               <div className="relative">
-                <Avatar className="h-16 w-16 shrink-0 sm:h-18 sm:w-18">
-                  <AvatarImage
-                    src={avatarPreview || normalizeMediaUrl(user?.avatarUrl)}
-                    alt="Profile picture"
-                  />
-                  <AvatarFallback>{initials || "U"}</AvatarFallback>
-                </Avatar>
+                {loading ? (
+                  <Skeleton className="h-16 w-16 rounded-full sm:h-18 sm:w-18" />
+                ) : (
+                  <Avatar className="h-16 w-16 shrink-0 sm:h-18 sm:w-18">
+                    <AvatarImage
+                      src={avatarPreview || normalizeMediaUrl(user?.avatarUrl)}
+                      alt="Profile picture"
+                    />
+                    <AvatarFallback>{initials || "U"}</AvatarFallback>
+                  </Avatar>
+                )}
                 <button
                   type="button"
                   aria-label="Change profile picture"
@@ -314,19 +319,35 @@ function Profile() {
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold sm:text-base">
-                  {loading ? "Loading profile..." : user?.fullName || "User"}
-                </p>
+                {loading ? <Skeleton className="h-4 w-40 max-w-full" /> : <p className="truncate text-sm font-bold sm:text-base">{user?.fullName || "User"}</p>}
+                {loading ? <Skeleton className="mt-2 h-3 w-48 max-w-full" /> : (
                 <p className="truncate text-xs font-bold text-[#7A7B7B]">
                   {user?.email ?? ""}
                 </p>
-                <p className="text-xs font-bold text-[#7A7B7B]">
+                )}
+                {loading ? <Skeleton className="mt-2 h-3 w-16" /> : <p className="text-xs font-bold text-[#7A7B7B]">
                   {roleLabel}
-                </p>
+                </p>}
               </div>
             </div>
 
-            {activeSection === "profile" ? (
+            {loading ? (
+              <div role="status" aria-label="Loading profile details" className="mt-4 rounded-2xl border bg-white p-4 shadow-sm">
+                <Skeleton className="h-5 w-40" />
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {[0, 1, 2, 3].map((item) => (
+                    <div key={item} className="space-y-2">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-11 w-full rounded-lg" />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 space-y-2">
+                  <Skeleton className="h-3 w-16" />
+                  <Skeleton className="h-11 w-full rounded-lg" />
+                </div>
+              </div>
+            ) : activeSection === "profile" ? (
               <form onSubmit={saveProfile}>
                 <div className="mt-4 rounded-2xl border bg-white p-3 shadow-sm sm:p-4">
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-3 sm:mt-4">

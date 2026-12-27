@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Icon } from "@iconify/react";
 import {
   ArrowLeft,
@@ -749,8 +750,12 @@ function CallSession({ callId }: { callId: string }) {
           </div>
 
           {chatLoading ? (
-            <div className="flex h-full items-center justify-center text-xs text-slate-500">
-              Loading messages…
+            <div role="status" aria-label="Loading call messages" className="space-y-4 py-4">
+              {[0, 1, 2, 3].map((item) => (
+                <div key={item} className={`flex ${item % 2 ? "justify-end" : "justify-start"}`}>
+                  <Skeleton className={`h-12 ${item % 2 ? "w-3/5" : "w-4/5"} rounded-2xl`} />
+                </div>
+              ))}
             </div>
           ) : messages.length === 0 ? (
             <div className="flex h-full items-center justify-center text-center text-xs text-slate-500">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, LoaderCircle, Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume2 } from "lucide-react";
 import type { Socket } from "socket.io-client";
@@ -285,18 +286,26 @@ function CallSession({ callId }: { callId: string }) {
           <Media stream={remote.stream} video={video} className="absolute inset-0 h-full w-full object-contain" />
         )}
         {(!video || !remote || terminal) && (
-          <div className="relative z-10 flex max-w-lg flex-col items-center gap-5 px-6 py-14 text-center text-white">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-indigo-500/25 text-3xl font-bold text-indigo-100 ring-8 ring-white/5 sm:h-32 sm:w-32 sm:text-4xl">
-              {initials || <Phone size={40} />}
+          phase === "loading" ? (
+            <div role="status" aria-label="Loading call details" className="relative z-10 flex flex-col items-center gap-5 px-6 py-14">
+              <Skeleton className="h-24 w-24 rounded-full bg-white/20 sm:h-32 sm:w-32" />
+              <Skeleton className="h-5 w-40 bg-white/20" />
+              <Skeleton className="h-3 w-28 bg-white/15" />
             </div>
-            <div>
-              <p className="text-xl font-semibold sm:text-2xl">{peerName}</p>
-              <p role="status" className="mt-3 flex items-center justify-center gap-2 text-sm text-slate-300">
-                {!terminal && phase !== "active" && <LoaderCircle size={17} className="shrink-0 animate-spin" />}
-                {status}
-              </p>
+          ) : (
+            <div className="relative z-10 flex max-w-lg flex-col items-center gap-5 px-6 py-14 text-center text-white">
+              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-indigo-500/25 text-3xl font-bold text-indigo-100 ring-8 ring-white/5 sm:h-32 sm:w-32 sm:text-4xl">
+                {initials || <Phone size={40} />}
+              </div>
+              <div>
+                <p className="text-xl font-semibold sm:text-2xl">{peerName}</p>
+                <p role="status" className="mt-3 flex items-center justify-center gap-2 text-sm text-slate-300">
+                  {!terminal && phase !== "active" && <LoaderCircle size={17} className="shrink-0 animate-spin" />}
+                  {status}
+                </p>
+              </div>
             </div>
-          </div>
+          )
         )}
         {remote && video && !terminal && (
           <p role="status" className="absolute left-4 top-4 rounded-xl bg-black/50 px-3 py-2 text-sm text-white">{peerName} · Connected</p>

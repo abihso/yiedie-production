@@ -42,7 +42,9 @@ const Register = () => {
         form.role,
       );
       window.location.href =
-        user.role === "counsellor" ? "/dashboard/counsellor" : "/home";
+        user.role === "counsellor"
+          ? "/dashboard/counsellor"
+          : "/dashboard/feeds";
     } catch (requestError) {
       setError(
         requestError instanceof Error

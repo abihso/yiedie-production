@@ -72,6 +72,7 @@ const MessagesPanel = () => {
     string | null
   >(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatLoading, setChatLoading] = useState(false);
   const [messageDraft, setMessageDraft] = useState("");
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [sendingFile, setSendingFile] = useState(false);
@@ -566,6 +567,7 @@ const MessagesPanel = () => {
     conversationIdRef.current = null;
     if (!selectedGroup) return;
     const group = selectedGroup;
+    setChatLoading(true);
 
     async function openGroupConversation() {
       try {
@@ -583,6 +585,8 @@ const MessagesPanel = () => {
         setChatError(
           error instanceof Error ? error.message : "Unable to load this group.",
         );
+      } finally {
+        if (!cancelled) setChatLoading(false);
       }
     }
 
@@ -597,6 +601,7 @@ const MessagesPanel = () => {
     let cancelled = false;
     conversationIdRef.current = null;
     if (!selectedUserId) return;
+    setChatLoading(true);
 
     const openConversation = async () => {
       try {
@@ -638,6 +643,8 @@ const MessagesPanel = () => {
         );
         setMessages([]);
         setSelectedConversationId(null);
+      } finally {
+        if (!cancelled) setChatLoading(false);
       }
     };
 
@@ -990,7 +997,15 @@ const MessagesPanel = () => {
             {/* Chat Content Panel */}
             <div className="border flex-1 border-[#ACA9FF] flex flex-col justify-between py-4 px-6 overflow-hidden">
               <div className="flex-1 overflow-y-auto scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden flex flex-col gap-3 pr-2">
-                {messages.length === 0 ? (
+                {chatLoading ? (
+                  <div role="status" aria-label="Loading chat messages" className="space-y-3 py-3">
+                    {[0, 1, 2, 3].map((item) => (
+                      <div key={item} className={`flex ${item % 2 ? "justify-end" : "justify-start"}`}>
+                        <Skeleton className={`h-12 ${item % 2 ? "w-3/5" : "w-4/5"} rounded-3xl`} />
+                      </div>
+                    ))}
+                  </div>
+                ) : messages.length === 0 ? (
                   <div className="flex h-full items-center justify-center text-center text-sm text-gray-500">
                     {selectedContact
                       ? "No messages yet. Say hello to start the conversation."

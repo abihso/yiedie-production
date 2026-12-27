@@ -36,6 +36,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/callroom/two-people-call" element={<TwoPeopleCall />} />
           <Route path="/callroom/groups-call" element={<GroupsCalls />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/feeds-mobile" element={<Feeds />} />
         </Routes>
       </CallProvider>
     </BrowserRouter>

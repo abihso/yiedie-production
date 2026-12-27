@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MobileBottomNav } from "../../components/mobile-bottom-nav";
 import {
   api,
@@ -190,9 +191,25 @@ const Saveds = () => {
         )}
 
         {loading ? (
-          <p className="rounded-2xl border border-color1 bg-white p-8 text-center text-sm text-gray-600">
-            Loading your saved posts…
-          </p>
+          <div role="status" aria-label="Loading saved posts" className="space-y-4">
+            {[0, 1, 2].map((item) => (
+              <article key={item} className="rounded-2xl border border-color1 bg-white p-4 shadow-sm sm:p-5">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-3 w-36" />
+                    <Skeleton className="h-2.5 w-24" />
+                  </div>
+                </div>
+                <Skeleton className="mt-4 h-3 w-full" />
+                <Skeleton className="mt-2 h-3 w-4/5" />
+                <Skeleton className="mt-4 h-40 w-full rounded-xl" />
+                <div className="mt-4 flex gap-5">
+                  {[0, 1, 2, 3].map((action) => <Skeleton key={action} className="h-5 w-10 rounded-full" />)}
+                </div>
+              </article>
+            ))}
+          </div>
         ) : posts.length === 0 ? (
           <section className="rounded-2xl border border-dashed border-color1 bg-white p-8 text-center">
             <h2 className="font-bold text-[#0A0332]">Nothing saved yet</h2>

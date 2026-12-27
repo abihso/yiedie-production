@@ -17,7 +17,7 @@ const Login = () => {
       const user = await api.login(email, password);
       window.location.href =
         user.role === "client"
-          ? "/home"
+          ? "/dashboard/feeds"
           : user.role === "counsellor"
             ? "/dashboard/counsellor"
             : "/dashboard/admin";

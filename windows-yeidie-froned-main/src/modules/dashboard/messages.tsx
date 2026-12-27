@@ -1,4 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Icon } from "@iconify/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -143,7 +144,7 @@ function Chat({ conversation, inbox, onBack, onCall, calling, onManage }: { conv
     {pending && <div className="shrink-0 rounded-xl bg-indigo-50 p-3 text-sm"><p>{name} wants to message you. Accept to reply or call.</p><div className="mt-2 flex gap-2"><button className={primaryStyle} disabled={requestBusy} onClick={() => void decide("accepted")}>Accept</button><button className={buttonStyle} disabled={requestBusy} onClick={() => void decide("dismissed")}>Dismiss</button></div></div>}
     <div ref={listRef} onScroll={() => { const list = listRef.current; if (list) nearBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 100; }} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-4" aria-label="Messages">
       {inbox.hasOlder && <button type="button" onClick={() => void older()} disabled={inbox.loadingOlder} className="self-center rounded-full bg-slate-100 px-4 py-2 text-xs text-[#010158]">{inbox.loadingOlder ? "Loading…" : "Load older messages"}</button>}
-      {inbox.loadingMessages && !inbox.messages.length ? <p role="status" className="py-8 text-center text-sm text-slate-500">Loading messages…</p> : !inbox.messages.length && !inbox.messageError ? <p className="py-8 text-center text-sm text-slate-500">No messages yet. Say hello.</p> : inbox.messages.map((message) => {
+      {inbox.loadingMessages && !inbox.messages.length ? <div role="status" aria-label="Loading messages" className="flex flex-col gap-4 py-4">{[0, 1, 2, 3].map((item) => <div key={item} className={`flex w-full ${item % 2 ? "justify-end" : "justify-start"}`}><Skeleton className={`h-14 ${item % 2 ? "w-3/5" : "w-4/5"} rounded-2xl`} /></div>)}</div> : !inbox.messages.length && !inbox.messageError ? <p className="py-8 text-center text-sm text-slate-500">No messages yet. Say hello.</p> : inbox.messages.map((message) => {
         const outgoing = message.senderId === user?.id;
         const sender = conversation.members.find((member) => member.id === message.senderId);
         const reactions = REACTIONS.map((emoji) => ({ emoji, users: (message.reactions ?? []).filter((reaction) => reaction.emoji === emoji).map((reaction) => reaction.userId) })).filter((reaction) => reaction.users.length);
@@ -289,7 +290,7 @@ function MobileInbox() {
       <div className="mt-5 flex gap-2 overflow-x-auto pb-1" aria-label="Message filters">{(["All", "Groups", "Requests", "Calls"] as Filter[]).map((item) => <button key={item} type="button" onClick={() => { setFilter(item); if (item === "Calls") void inbox.refreshCalls(); }} aria-pressed={filter === item} className={`shrink-0 rounded-2xl border px-4 py-2 text-xs ${filter === item ? "border-[#1900FF] bg-indigo-50 font-semibold text-[#1900FF]" : "border-[#ACA9FF]"}`}>{item}{item === "Requests" && requestCount > 0 ? ` (${requestCount})` : ""}</button>)}</div>
       {inbox.error && <p role="alert" className="mt-3 text-sm text-red-600">{inbox.error} <button onClick={() => { void inbox.refresh(); void inbox.refreshCalls(); }} className="underline">Retry</button></p>}
       <section className="mt-3" aria-label={filter === "Calls" ? "Call history" : "Conversations"}>
-        {inbox.loading ? <p role="status" className="py-8 text-center text-sm text-slate-500">Loading conversations…</p> : filter === "Calls" ? <>
+        {inbox.loading ? <div role="status" aria-label="Loading conversations" className="space-y-1 py-2">{[0, 1, 2, 3, 4].map((item) => <div key={item} className="flex items-center gap-3 border-b border-slate-100 py-4"><Skeleton className="h-11 w-11 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-40 max-w-full" /><Skeleton className="h-2.5 w-3/4" /></div><Skeleton className="h-3 w-10" /></div>)}</div> : filter === "Calls" ? <>
           <p className="mb-3 text-xs text-slate-500">Started and connected calls</p>
           {visibleCalls.map((item) => {
             const target = inbox.conversations.find((conversation) => conversation.id === item.conversationId)!;
@@ -297,7 +298,7 @@ function MobileInbox() {
             return <div key={item.id} className="flex items-center justify-between gap-2 border-b border-slate-100 py-3"><button type="button" onClick={() => open(target.id)} className="min-w-0 text-left"><span className="block truncate text-sm font-semibold">{name}</span><span className="mt-1 block text-xs text-slate-500">{item.createdBy === user?.id ? "Outgoing" : "Incoming"} {item.mode} · {item.endedAt ? "Ended" : "Started"}</span><time className="text-xs text-slate-500" dateTime={item.createdAt}>{dateLabel(item.createdAt)}</time></button><IconButton label={`${!item.endedAt && target.kind === "group" ? "Join" : "Call"} ${name}`} icon={item.mode === "video" ? "hugeicons:video-01" : "famicons:call-outline"} disabled={busy || !connected || calling} onClick={() => void call(target, item.mode)} /></div>;
           })}
           {!visibleCalls.length && !inbox.loadingCalls && <p className="py-8 text-center text-sm text-slate-500">{search ? "No calls match your search." : "No calls yet. Use the call buttons above to get started."}</p>}
-          {inbox.loadingCalls && <p role="status" className="p-3 text-center text-sm">Loading calls…</p>}
+          {inbox.loadingCalls && <div role="status" aria-label="Loading calls" className="space-y-1 py-2">{[0, 1, 2].map((item) => <div key={item} className="flex items-center justify-between border-b border-slate-100 py-3"><div className="space-y-2"><Skeleton className="h-3 w-36" /><Skeleton className="h-2.5 w-48 max-w-full" /></div><Skeleton className="h-9 w-9 rounded-full" /></div>)}</div>}
           {inbox.hasMoreCalls && <button className={buttonStyle} disabled={inbox.loadingCalls} onClick={() => void inbox.loadMoreCalls()}>Load older calls</button>}
         </> : !visible.length ? <p className="py-8 text-center text-sm text-slate-500">{search ? "No conversations match your search." : filter === "Requests" ? "No pending message requests." : filter === "Groups" ? "Create a group to start chatting together." : "No conversations yet. Choose someone above to say hello."}</p> : visible.map((item) => {
           const name = conversationName(item, user?.id);
