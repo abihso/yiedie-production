@@ -9,6 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "npm --prefix windows-yeidie-froned-main ci --include=dev",
     "build:frontend": "node scripts/build-frontend.js",
     "prestart": "npm run build:frontend",
     "start": "node src/index.js",
