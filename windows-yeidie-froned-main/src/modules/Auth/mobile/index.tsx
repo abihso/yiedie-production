@@ -42,7 +42,7 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9F9F9] pb-10">
+    <div className="min-h-screen pb-10">
       <header className="mt-5 flex h-12 items-center justify-between bg-[#F7F7F7] px-4">
         <button type="button" aria-label="More options">
           <Icon icon="carbon:overflow-menu-vertical" width="24" height="24" />
