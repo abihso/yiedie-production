@@ -1,0 +1,1 @@
+ALTER TABLE "post_reposts" ADD COLUMN "comment" varchar(4000) DEFAULT '' NOT NULL;

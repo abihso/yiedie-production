@@ -288,6 +288,11 @@ export function socialRoutes({ pool, io, uploadStorage }) {
 
   router.post("/posts/:id/repost", async (req, res) => {
     const postId = uuid(req.params.id).toLowerCase();
+    const sharing = Object.hasOwn(req.body ?? {}, "comment");
+    const { comment } = validate(
+      Joi.object({ comment: Joi.string().trim().max(4000) }),
+      req.body ?? {},
+    );
     await assertPostExists(pool, postId);
 
     const existing = await pool.query(
@@ -295,15 +300,23 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       [req.user.id, postId],
     );
 
-    if (existing.rows.length) {
+    if (sharing) {
+      await pool.query(
+        `INSERT INTO post_reposts (user_id, post_id, comment)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (user_id, post_id)
+         DO UPDATE SET comment = EXCLUDED.comment, created_at = now()`,
+        [req.user.id, postId, comment ?? ""],
+      );
+    } else if (existing.rows.length) {
       await pool.query(
         "DELETE FROM post_reposts WHERE user_id = $1 AND post_id = $2",
         [req.user.id, postId],
       );
     } else {
       await pool.query(
-        "INSERT INTO post_reposts (user_id, post_id) VALUES ($1, $2)",
-        [req.user.id, postId],
+        "INSERT INTO post_reposts (user_id, post_id, comment) VALUES ($1, $2, $3)",
+        [req.user.id, postId, comment ?? ""],
       );
     }
 
@@ -312,7 +325,7 @@ export function socialRoutes({ pool, io, uploadStorage }) {
       [postId],
     );
 
-    const reposted = !existing.rows.length;
+    const reposted = sharing || !existing.rows.length;
     emitFeedUpdate("repost", postId, req.user.id);
     res.json({ reposted, reposts: Number(count.rows[0].reposts) });
   });

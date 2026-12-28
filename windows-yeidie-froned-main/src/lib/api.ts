@@ -6,18 +6,24 @@ export const API_BASE_URL = new URL(
 export const API_ORIGIN = new URL(API_BASE_URL).origin;
 
 export function normalizeMediaUrl(url?: string | null): string | undefined {
-  if (!url) return undefined;
-  if (
-    url.startsWith("http://") ||
-    url.startsWith("https://") ||
-    url.startsWith("data:")
-  ) {
-    return url;
+  const value = url?.trim();
+  if (!value) return undefined;
+  if (/^(data|blob):/i.test(value)) return value;
+
+  try {
+    const parsed = new URL(value, API_ORIGIN);
+    if (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "[::1]"
+    ) {
+      parsed.protocol = new URL(API_ORIGIN).protocol;
+      parsed.host = new URL(API_ORIGIN).host;
+    }
+    return parsed.href;
+  } catch {
+    return undefined;
   }
-  if (url.startsWith("/")) {
-    return `${API_ORIGIN}${url}`;
-  }
-  return url;
 }
 
 export type User = {
@@ -151,11 +157,19 @@ export type FeedMode = "for-you" | "following" | "latest" | "saved";
 export type Post = {
   topics?: Topic[];
   reason?: string;
+  feedItemId?: string;
+  shareComment?: string;
+  repostedBy?: {
+    id: string;
+    fullName: string;
+    avatarUrl?: string | null;
+  } | null;
   id: string;
   body: string;
   mediaType?: "image" | "video";
   mediaUrl?: string;
   createdAt: string;
+  originalCreatedAt?: string;
   likes?: number;
   liked?: boolean;
   comments?: PostComment[];
@@ -462,9 +476,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ body }),
     }),
-  repostPost: (postId: string) =>
+  repostPost: (postId: string, comment?: string) =>
     request<{ reposted: boolean; reposts: number }>(`/posts/${postId}/repost`, {
       method: "POST",
+      ...(comment === undefined ? {} : { body: JSON.stringify({ comment }) }),
     }),
   savePost: (postId: string) =>
     request<{ saved: boolean; saves: number }>(`/posts/${postId}/save`, {

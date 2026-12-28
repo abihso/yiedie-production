@@ -315,6 +315,7 @@ export const postReposts = pgTable(
     postId: uuid("post_id")
       .notNull()
       .references(() => posts.id, { onDelete: "cascade" }),
+    comment: varchar("comment", { length: 4000 }).notNull().default(""),
     createdAt,
   },
   (table) => [primaryKey({ columns: [table.userId, table.postId] })],

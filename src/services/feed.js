@@ -6,7 +6,16 @@ export async function listPosts(
   { mode = "latest", topic = null, limit = 50, offset = 0 } = {},
 ) {
   const { rows } = await pool.query(
-    `WITH ${affinityCte}, like_counts AS (
+    `WITH ${affinityCte}, activities AS (
+          SELECT 'post:' || p.id::text AS "feedItemId", p.id AS "postId",
+                 p.author_id AS "activityUserId", p.created_at AS "activityAt",
+                 false AS "isRepost", NULL::text AS "shareComment"
+          FROM posts p
+          UNION ALL
+          SELECT 'repost:' || pr.user_id::text || ':' || pr.post_id::text,
+                 pr.post_id, pr.user_id, pr.created_at, true, pr.comment
+          FROM post_reposts pr
+        ), like_counts AS (
           SELECT post_id, COUNT(*)::int AS likes
           FROM post_likes
           GROUP BY post_id
@@ -21,12 +30,17 @@ export async function listPosts(
           FROM post_saves
           GROUP BY post_id
         )
-      SELECT p.id, p.body, p.media_type AS "mediaType", p.media_url AS "mediaUrl", p.created_at AS "createdAt",
+      SELECT a."feedItemId", a."isRepost", a."shareComment",
+             CASE WHEN a."isRepost" THEN activity_user.id END AS "reposterId",
+             CASE WHEN a."isRepost" THEN activity_user.full_name END AS "reposterName",
+             CASE WHEN a."isRepost" THEN activity_user.avatar_url END AS "reposterAvatarUrl",
+             p.id, p.body, p.media_type AS "mediaType", p.media_url AS "mediaUrl",
+             p.created_at AS "originalCreatedAt", a."activityAt" AS "createdAt",
              u.id AS "authorId", u.full_name AS "authorFullName", u.role AS "authorRole",
              u.avatar_url AS "authorAvatarUrl",
              COALESCE(pt.topics, '[]'::json) AS topics,
              COALESCE(pt.affinity, 0) AS affinity, pt.reason AS "topicReason",
-             EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = p.author_id) AS following,
+             EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = a."activityUserId") AS following,
              COALESCE(lc.likes, 0) AS likes,
              COALESCE(rc.reposts, 0) AS reposts,
              COALESCE(sc.saves, 0) AS saves,
@@ -39,8 +53,10 @@ export async function listPosts(
              EXISTS (
                SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1
              ) AS saved
-        FROM posts p
+        FROM activities a
+        JOIN posts p ON p.id = a."postId"
         JOIN users u ON u.id = p.author_id
+        JOIN users activity_user ON activity_user.id = a."activityUserId"
         LEFT JOIN like_counts lc ON lc.post_id = p.id
         LEFT JOIN repost_counts rc ON rc.post_id = p.id
         LEFT JOIN save_counts sc ON sc.post_id = p.id
@@ -53,16 +69,17 @@ export async function listPosts(
           WHERE tags.post_id = p.id
         ) pt ON true
        WHERE u.deleted_at IS NULL
-         AND ($2 <> 'following' OR EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = p.author_id))
-         AND ($2 <> 'saved' OR EXISTS (SELECT 1 FROM post_saves WHERE user_id = $1 AND post_id = p.id))
+         AND activity_user.deleted_at IS NULL
+         AND ($2 <> 'following' OR EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = a."activityUserId"))
+         AND ($2 <> 'saved' OR (NOT a."isRepost" AND EXISTS (SELECT 1 FROM post_saves WHERE user_id = $1 AND post_id = p.id)))
          AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM post_topics WHERE post_id = p.id AND topic_slug = $3))
        ORDER BY CASE WHEN $2 = 'for-you' THEN
          (1 + COALESCE(pt.affinity, 0) * 3
-          + CASE WHEN EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = p.author_id) THEN 5 ELSE 0 END
+         + CASE WHEN EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = a."activityUserId") THEN 5 ELSE 0 END
           + LN(1 + COALESCE(lc.likes, 0) + 2 * COALESCE(rc.reposts, 0)))
-         / POWER(1 + GREATEST(0, EXTRACT(EPOCH FROM (now() - p.created_at))) / 86400, 0.8)
+         / POWER(1 + GREATEST(0, EXTRACT(EPOCH FROM (now() - a."activityAt"))) / 86400, 0.8)
          ELSE 0 END DESC,
-         p.created_at DESC, p.id DESC
+         a."activityAt" DESC, a."feedItemId" DESC
        LIMIT $4 OFFSET $5`,
     [userId, mode, topic, limit, offset],
   );
@@ -99,6 +116,15 @@ export async function listPosts(
 
   return {
     posts: rows.map((row) => ({
+      feedItemId: row.feedItemId,
+      repostedBy: row.isRepost
+        ? {
+            id: row.reposterId,
+            fullName: row.reposterName,
+            avatarUrl: row.reposterAvatarUrl,
+          }
+        : null,
+      shareComment: row.shareComment || "",
       id: row.id,
       body: row.body,
       topics: row.topics,
@@ -113,6 +139,7 @@ export async function listPosts(
       mediaType: row.mediaType,
       mediaUrl: row.mediaUrl,
       createdAt: row.createdAt,
+      originalCreatedAt: row.originalCreatedAt,
       likes: Number(row.likes ?? 0),
       liked: Boolean(row.liked),
       comments: commentsByPost.get(row.id) ?? [],
