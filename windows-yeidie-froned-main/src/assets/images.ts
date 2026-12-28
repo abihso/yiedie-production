@@ -8,5 +8,6 @@ import m3 from "./What to Expect in Marriage Counseling_ Breaking Down the Myths
 import m4 from "./A friendly doctorpatient consultation _ Premium AI-generated image.jpeg";
 import m5 from "./30 Marriage Prayers and Blessings for a Strong Relationship.jpeg";
 import m6 from "./Why Every Growing Business Needs Professional Legal Support.jpeg";
+import m7 from "./facebook.png";
 
-export const Images = [Yiedie, mail, Yiedie1, jijo, m1, m2, m3, m4, m5, m6];
+export const Images = [Yiedie, mail, Yiedie1, jijo, m1, m2, m3, m4, m5, m6, m7];

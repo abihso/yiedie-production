@@ -17,12 +17,25 @@ import Profile from "./modules/Auth/profile.tsx";
 import AdminDashboard from "./modules/admin/index.tsx";
 import Saveds from "./modules/admin/saveds.tsx";
 import { CallProvider } from "./features/calls/call-provider.tsx";
+import LoginMobile from "./modules/Auth/mobile/index.tsx";
+
+const ResponsiveLogin = () => (
+  <>
+    <div className="md:hidden">
+      <LoginMobile />
+    </div>
+    <div className="hidden md:block">
+      <Login />
+    </div>
+  </>
+);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <CallProvider>
         <Routes>
-          <Route path="/" element={<Login />} />
+          <Route path="/" element={<ResponsiveLogin />} />
           <Route path="/register" element={<Register />} />
           <Route path="/home" element={<Dashboard />} />
           <Route path="/forget-password" element={<ForgotPassword />} />
@@ -37,6 +50,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/callroom/groups-call" element={<GroupsCalls />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/feeds-mobile" element={<Feeds />} />
+          <Route path="/login" element={<LoginMobile />} />
         </Routes>
       </CallProvider>
     </BrowserRouter>
