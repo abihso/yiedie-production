@@ -39,13 +39,13 @@ type MobileVersionProps = {
 };
 
 const mobileDashboardTabs = [
-  { to: "/home", label: "Home", icon: "solar:home-2-bold" },
-  // {
-  //   to: "/dashboard/discovery",
-  //   label: "Organization",
-  //   icon: "vadivam:network",
-  // },
-  { to: "/dashboard/feeds", label: "Feeds", icon: "solar:feed-linear" },
+  { to: "/home", label: "Organization", icon: "vadivam:network" },
+  {
+    to: "/dashboard/discovery",
+    label: "Discover",
+    icon: "weui:discover-outlined",
+  },
+  { to: "/dashboard/feeds", label: "Home", icon: "solar:home-2-bold" },
   { to: "/dashboard/messages", label: "Messages", icon: "mage:message-round" },
   // { to: "/dashboard/saveds", label: "Saved", icon: "reicon:save" },
 ];

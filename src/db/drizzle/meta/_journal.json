@@ -71,6 +71,13 @@
       "when": 1798489264569,
       "tag": "0009_perpetual_cerebro",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798576328427,
+      "tag": "0010_phone_auth",
+      "breakpoints": true
     }
   ]
 }

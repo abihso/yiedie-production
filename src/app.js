@@ -1,4 +1,5 @@
 import express from "express";
+import Joi from "joi";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
@@ -18,6 +19,8 @@ import { callRoutes } from "./routes/calls.js";
 import { attachRealtime } from "./realtime/index.js";
 import { isOriginAllowed } from "./config.js";
 import { createUploadStorage } from "./services/upload-storage.js";
+import { listPosts } from "./services/feed.js";
+import { validate } from "./lib/validation.js";
 import { frontendRoutes } from "./frontend.js";
 
 export function createApplication({ pool, config, sessionStore, frontendDirectory }) {
@@ -128,6 +131,17 @@ export function createApplication({ pool, config, sessionStore, frontendDirector
   });
   app.use("/api", sessionMiddleware, csrfProtection);
   app.use("/api/auth", authRoutes({ pool, io, config, uploadStorage }));
+  app.get("/api/public/posts", async (req, res) => {
+    const input = validate(
+      Joi.object({
+        topic: Joi.string().pattern(/^[a-z-]+$/).max(80),
+        limit: Joi.number().integer().min(1).max(50).default(20),
+        offset: Joi.number().integer().min(0).max(100000).default(0),
+      }),
+      req.query,
+    );
+    res.json(await listPosts(pool, null, { ...input, mode: "latest" }));
+  });
   app.use("/api", requireAuth(pool));
   app.use("/api/users", userRoutes({ pool, uploadStorage }));
   app.use("/api/counsellors", counsellorRoutes({ pool, io }));

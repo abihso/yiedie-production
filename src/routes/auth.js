@@ -23,8 +23,13 @@ const email = Joi.string()
   .lowercase()
   .email({ tlds: { allow: false } })
   .max(254);
+const phone = Joi.string()
+  .trim()
+  .replace(/[\s().-]/g, "")
+  .pattern(/^\+[1-9]\d{7,14}$/)
+  .messages({ "string.pattern.base": "Enter a phone number with country code, such as +233…" });
 const publicColumns =
-  'id, full_name AS "fullName", email, role, bio, specialties, avatar_url AS "avatarUrl", created_at AS "createdAt"';
+  'id, full_name AS "fullName", email, phone, role, bio, specialties, avatar_url AS "avatarUrl", created_at AS "createdAt"';
 // A valid hash makes missing-account login attempts do the same bcrypt work.
 const dummyHash = bcrypt.hashSync("not-a-real-account-password", 12);
 
@@ -58,16 +63,28 @@ export function authRoutes({ pool, io, config, uploadStorage }) {
     const data = validate(
       Joi.object({
         fullName: Joi.string().trim().min(2).max(120).required(),
-        email: email.required(),
+        method: Joi.string().valid("email", "phone").default("email"),
+        identifier: Joi.alternatives().conditional("method", {
+          is: "phone",
+          then: phone,
+          otherwise: email,
+        }),
+        email: email.optional(),
         password: password.required(),
         role: Joi.string().valid("client", "counsellor").default("client"),
-      }).required(),
+      })
+        .custom((value, helpers) => {
+          const identifier = value.identifier ?? (value.method === "email" ? value.email : undefined);
+          if (!identifier) return helpers.error("any.required", { label: "identifier" });
+          return { ...value, identifier };
+        })
+        .required(),
       req.body,
     );
     const hash = await bcrypt.hash(data.password, 12);
     const { rows } = await pool.query(
-      `INSERT INTO users (id, full_name, email, password_hash, role) VALUES ($1,$2,$3,$4,$5) RETURNING ${publicColumns}`,
-      [randomUUID(), data.fullName, data.email, hash, data.role],
+      `INSERT INTO users (id, full_name, email, phone, password_hash, role) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${publicColumns}`,
+      [randomUUID(), data.fullName, data.method === "email" ? data.identifier : null, data.method === "phone" ? data.identifier : null, hash, data.role],
     );
     const oldSessionId = req.sessionID;
     const csrfToken = await establishSession(req, rows[0].id);
@@ -78,15 +95,27 @@ export function authRoutes({ pool, io, config, uploadStorage }) {
   router.post("/login", limit, async (req, res) => {
     const data = validate(
       Joi.object({
-        email: email.required(),
+        method: Joi.string().valid("email", "phone").default("email"),
+        identifier: Joi.alternatives().conditional("method", {
+          is: "phone",
+          then: phone,
+          otherwise: email,
+        }),
+        email: email.optional(),
         password: password.required(),
-      }).required(),
+      })
+        .custom((value, helpers) => {
+          const identifier = value.identifier ?? (value.method === "email" ? value.email : undefined);
+          if (!identifier) return helpers.error("any.required", { label: "identifier" });
+          return { ...value, identifier };
+        })
+        .required(),
       req.body,
     );
     const { rows } = await pool.query(
       `SELECT ${publicColumns}, password_hash FROM users
-       WHERE email = $1 AND deleted_at IS NULL`,
-      [data.email],
+       WHERE ${data.method === "email" ? "email" : "phone"} = $1 AND deleted_at IS NULL`,
+      [data.identifier],
     );
     const user = rows[0];
     const valid = await bcrypt.compare(

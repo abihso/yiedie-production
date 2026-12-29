@@ -45,7 +45,7 @@ const Feeds = () => {
   const [selectedStatus, setSelectedStatus] = useState<
     "feeds" | "happening" | "suggested"
   >("feeds");
-  const [feedMode, setFeedMode] = useState<FeedMode>("for-you");
+  const [feedMode, setFeedMode] = useState<FeedMode>("latest");
   const [topicFilter, setTopicFilter] = useState<Topic | null>(null);
   const [availableTopics, setAvailableTopics] = useState<Topic[]>([]);
   const [interests, setInterests] = useState<string[]>([]);
@@ -127,6 +127,7 @@ const Feeds = () => {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authResolved, setAuthResolved] = useState(false);
   const [feedError, setFeedError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { socket } = useCalls();
@@ -143,11 +144,10 @@ const Feeds = () => {
   const refreshPosts = useCallback(async () => {
     const request = ++postRequest.current;
     try {
-      const response = await api.posts({
-        ...feedQuery.current,
-        limit: FEED_PAGE_SIZE,
-        offset: 0,
-      });
+      const options = { ...feedQuery.current, limit: FEED_PAGE_SIZE, offset: 0 };
+      const response = currentUser
+        ? await api.posts(options)
+        : await api.publicPosts({ topic: options.topic, limit: options.limit, offset: options.offset });
       if (request !== postRequest.current) return;
       const loadedPosts = response.posts.map((post: Post) => ({
         feedItemId: post.feedItemId,
@@ -196,7 +196,7 @@ const Feeds = () => {
     } finally {
       if (request === postRequest.current) setLoadingPosts(false);
     }
-  }, []);
+  }, [currentUser]);
 
   const loadMorePosts = async () => {
     if (loadingMoreRef.current || !hasMorePosts) return;
@@ -205,11 +205,10 @@ const Feeds = () => {
     setFeedError("");
     const request = postRequest.current;
     try {
-      const response = await api.posts({
-        ...feedQuery.current,
-        limit: FEED_PAGE_SIZE,
-        offset: posts.length,
-      });
+      const options = { ...feedQuery.current, limit: FEED_PAGE_SIZE, offset: posts.length };
+      const response = currentUser
+        ? await api.posts(options)
+        : await api.publicPosts({ topic: options.topic, limit: options.limit, offset: options.offset });
       if (request !== postRequest.current) return;
       const loadedPosts = response.posts.map((post: Post) => ({
         feedItemId: post.feedItemId,
@@ -262,6 +261,10 @@ const Feeds = () => {
   };
 
   const refreshDiscovery = useCallback(async () => {
+    if (!currentUser) {
+      setLoadingUsers(false);
+      return;
+    }
     const request = ++discoveryRequest.current;
     const [suggestions, trends] = await Promise.allSettled([
       api.suggestions(),
@@ -285,7 +288,7 @@ const Feeds = () => {
     ].filter(Boolean);
     setDiscoveryError(failures.length ? failures.join(" ") : "");
     setLoadingUsers(false);
-  }, []);
+  }, [currentUser]);
 
   const loadPreferences = useCallback(async () => {
     try {
@@ -306,6 +309,11 @@ const Feeds = () => {
   const invalidatePosts = useCallback(() => {
     postRequest.current++;
   }, []);
+  const requireAccount = () => {
+    if (currentUser) return true;
+    setActionError("Sign in or create an account to use this feature.");
+    return false;
+  };
 
   useEffect(() => {
     let active = true;
@@ -313,22 +321,32 @@ const Feeds = () => {
       .me()
       .then(async (user) => {
         const profile = await api.user(user.id).catch(() => user);
-        if (active) setCurrentUser({ ...user, ...profile });
+        if (active) {
+          setCurrentUser({ ...user, ...profile });
+          setFeedMode("for-you");
+        }
       })
       .catch(() => {
         if (active) setCurrentUser(null);
+      })
+      .finally(() => {
+        if (active) setAuthResolved(true);
       });
-    void Promise.resolve().then(() => {
-      if (active) {
-        void loadPreferences();
-        void refreshDiscovery();
-      }
-    });
     return () => {
       active = false;
       invalidateDiscovery();
     };
-  }, [loadPreferences, refreshDiscovery, invalidateDiscovery]);
+  }, [invalidateDiscovery]);
+
+  useEffect(() => {
+    if (!authResolved) return;
+    if (!currentUser) {
+      setLoadingUsers(false);
+      return;
+    }
+    void loadPreferences();
+    void refreshDiscovery();
+  }, [authResolved, currentUser, loadPreferences, refreshDiscovery]);
 
   useEffect(() => {
     let active = true;
@@ -389,6 +407,7 @@ const Feeds = () => {
   }, [refreshPosts, refreshDiscovery, socket, currentUser?.id]);
 
   const handleFollowToggle = async (personId: string, isFollowing: boolean) => {
+    if (!requireAccount()) return;
     if (pendingFollowIds.current.has(personId)) return;
     pendingFollowIds.current.add(personId);
     setPendingFollows([...pendingFollowIds.current]);
@@ -449,6 +468,7 @@ const Feeds = () => {
   };
 
   const handleLikeToggle = async (postId: string) => {
+    if (!requireAccount()) return;
     setActionError("");
     setActionMessage("");
     const previous = posts.find((post) => post.id === postId);
@@ -496,6 +516,7 @@ const Feeds = () => {
   };
 
   const handleAddComment = async (postId: string) => {
+    if (!requireAccount()) return;
     const draft = (commentDrafts[postId] ?? "").trim();
     if (!draft) return;
     setActionError("");
@@ -567,6 +588,7 @@ const Feeds = () => {
   };
 
   const handleRepostToggle = async (postId: string) => {
+    if (!requireAccount()) return;
     setActionError("");
     setActionMessage("");
     const previous = posts.find((post) => post.id === postId);
@@ -610,6 +632,7 @@ const Feeds = () => {
   };
 
   const handleSaveToggle = async (postId: string) => {
+    if (!requireAccount()) return;
     setActionError("");
     setActionMessage("");
     const previous = posts.find((post) => post.id === postId);
@@ -653,6 +676,7 @@ const Feeds = () => {
   };
 
   const handleShare = (postId: string) => {
+    if (!requireAccount()) return;
     setActionError("");
     setActionMessage("");
     setSharePostId(postId);
@@ -660,6 +684,7 @@ const Feeds = () => {
   };
 
   const publishShare = async () => {
+    if (!requireAccount()) return;
     if (!sharePostId || isSharingPost) return;
     setIsSharingPost(true);
     setActionError("");
@@ -714,6 +739,7 @@ const Feeds = () => {
   };
 
   const handleCreatePost = async () => {
+    if (!requireAccount()) return;
     const trimmedText = composerText.trim();
     if (
       creatingPost ||
@@ -795,6 +821,15 @@ const Feeds = () => {
 
   return (
     <div className="mobile-feeds min-h-screen sm:h-screen flex flex-col p-2 sm:p-4 overflow-y-auto sm:overflow-hidden">
+      {authResolved && !currentUser && (
+        <section className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d1d1d1] bg-white px-4 py-3 text-sm text-[#000057]" aria-label="Guest feed access">
+          <p>Browsing as a guest. Sign in or create an account to interact with posts.</p>
+          <div className="flex gap-3 font-bold">
+            <a href="/" className="hover:underline">Sign in</a>
+            <a href="/register" className="hover:underline">Register</a>
+          </div>
+        </section>
+      )}
       <div className="sm:hidden">
         <FeedsMobile
           posts={visiblePosts}
@@ -806,6 +841,10 @@ const Feeds = () => {
           feedSearch={feedSearch}
           setFeedSearch={setFeedSearch}
           onModeChange={(mode) => {
+            if (!currentUser && mode !== "latest") {
+              setActionError("Sign in or create an account to view personalized feeds.");
+              return;
+            }
             if (mode === feedMode && !topicFilter) return;
             postRequest.current++;
             setPosts([]);
@@ -871,6 +910,10 @@ const Feeds = () => {
               type="button"
               key={tab}
               onClick={() => {
+                if (!currentUser && tab !== "Latest") {
+                  setActionError("Sign in or create an account to view personalized feeds.");
+                  return;
+                }
                 setSelectedStatus(tab === "Live" ? "happening" : "feeds");
                 if (tab !== "Live") {
                   const nextMode =

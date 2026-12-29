@@ -29,7 +29,8 @@ export function normalizeMediaUrl(url?: string | null): string | undefined {
 export type User = {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
+  phone?: string | null;
   role: "client" | "counsellor" | "admin";
   avatarUrl?: string | null;
   bio?: string;
@@ -243,23 +244,24 @@ async function request<T>(path: string, options: RequestInit = {}) {
 }
 
 export const api = {
-  login: (email: string, password: string) =>
+  login: (identifier: string, password: string, method?: "email" | "phone") =>
     request<{ user: User; csrfToken: string }>("/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ identifier, method: method ?? (identifier.includes("@") ? "email" : "phone"), password }),
     }).then((body) => {
       window.dispatchEvent(new Event("yiedie:session-change"));
       return body.user;
     }),
   register: (
     fullName: string,
-    email: string,
+    identifier: string,
     password: string,
     role: User["role"],
+    method: "email" | "phone" = "email",
   ) =>
     request<{ user: User; csrfToken: string }>("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ fullName, email, password, role }),
+      body: JSON.stringify({ fullName, identifier, method, password, role }),
     }).then((body) => {
       window.dispatchEvent(new Event("yiedie:session-change"));
       return body.user;
@@ -457,6 +459,12 @@ export const api = {
     for (const [key, value] of Object.entries(options))
       if (value !== undefined) query.set(key, String(value));
     return request<{ posts: Post[] }>(`/posts?${query}`);
+  },
+  publicPosts: (options: { topic?: string; limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(options))
+      if (value !== undefined) query.set(key, String(value));
+    return request<{ posts: Post[] }>(`/public/posts?${query}`);
   },
   discoveryPreferences: () =>
     request<{ topics: Topic[]; interests: string[] }>("/discovery/preferences"),

@@ -193,6 +193,12 @@ const Login = () => {
                 register
               </p>
             </a>
+            <a
+              href="/dashboard/feeds"
+              className="mt-5 block text-center text-sm font-semibold text-[#0F0282] underline hover:opacity-80"
+            >
+              Browse the community feed as a guest
+            </a>
           </div>
         </div>
 

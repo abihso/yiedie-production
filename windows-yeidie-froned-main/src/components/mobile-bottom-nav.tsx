@@ -1,13 +1,13 @@
 import { NavLink } from "react-router-dom";
-import { Compass, Home, MessageCircle, Newspaper } from "lucide-react";
+import { Compass, Home, MessageCircle, Network } from "lucide-react";
 import { MobileAccountMenu } from "./mobile-account-menu";
 import { LiveBadge } from "./live-badge";
 import { useLiveActivity } from "./use-live-activity";
 
 const items = [
-  { to: "/home", label: "Home", icon: Home },
+  { to: "/home", label: "Organization", icon: Network },
   { to: "/dashboard/discovery", label: "Discover", icon: Compass },
-  { to: "/dashboard/feeds", label: "Feeds", icon: Newspaper },
+  { to: "/dashboard/feeds", label: "Home", icon: Home },
   { to: "/dashboard/messages", label: "Messages", icon: MessageCircle },
 ];
 

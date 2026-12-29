@@ -1,12 +1,14 @@
 CREATE TABLE users (
   id uuid PRIMARY KEY,
   full_name varchar(120) NOT NULL,
-  email varchar(254) NOT NULL UNIQUE CHECK (email = lower(email)),
+  email varchar(254) UNIQUE CHECK (email = lower(email)),
+  phone varchar(16) UNIQUE,
   password_hash text NOT NULL,
   role text NOT NULL CHECK (role IN ('client', 'counsellor')),
   bio varchar(2000) NOT NULL DEFAULT '',
   specialties text[] NOT NULL DEFAULT '{}',
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (email IS NOT NULL OR phone IS NOT NULL)
 );
 
 CREATE TABLE availability_slots (

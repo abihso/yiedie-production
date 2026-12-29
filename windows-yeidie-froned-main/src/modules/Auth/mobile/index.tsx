@@ -16,14 +16,9 @@ const Login = () => {
     e.preventDefault();
     setError("");
 
-    if (method === "phone") {
-      setError("Phone sign-in is not available yet. Please use your email.");
-      return;
-    }
-
     setIsSubmitting(true);
     try {
-      const user = await api.login(identifier, password);
+      const user = await api.login(identifier, password, method);
       window.location.href =
         user.role === "client"
           ? "/dashboard/feeds"
@@ -114,7 +109,7 @@ const Login = () => {
                 autoComplete={method === "email" ? "username" : "tel"}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder={method === "email" ? "Email" : "Phone number"}
+                placeholder={method === "email" ? "Email" : "+233 20 123 4567"}
                 required
                 className="min-h-11 w-full rounded-2xl border bg-[#F1F1F1] p-4 text-sm text-[#01032D]"
               />
@@ -190,6 +185,12 @@ const Login = () => {
               <span>Gmail</span>
             </div>
           </div>
+          <a
+            href="/dashboard/feeds"
+            className="mt-5 block text-center text-sm font-semibold text-[#000057] underline"
+          >
+            Browse the community feed as a guest
+          </a>
         </div>
       </main>
 

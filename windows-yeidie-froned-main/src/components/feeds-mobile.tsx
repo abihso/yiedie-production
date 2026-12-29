@@ -236,7 +236,7 @@ const FeedsMobile = ({
                   }}
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute right-0 bottom-0 left-0 flex flex-col gap-2 rounded-b-xl bg-gradient-to-t from-black/85 via-black/65 to-transparent p-2 pt-8 text-[10px]">
+                <div className="absolute right-0 bottom-0 left-0 flex flex-col gap-2 rounded-b-xl bg-linear-to-t from-black/85 via-black/65 to-transparent p-2 pt-8 text-[10px]">
                   <div className="min-w-0 text-center text-white">
                     <p className="truncate font-bold">{person.name}</p>
                     <p className="truncate opacity-80">
@@ -790,7 +790,7 @@ const FeedsMobile = ({
 
       {composerOpen && (
         <div
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 p-3 pb-24 backdrop-blur-sm"
+          className="fixed inset-0 z-70 flex items-end justify-center bg-black/35 p-3 pb-24 backdrop-blur-sm"
           onClick={() => setComposerOpen(false)}
         >
           <form

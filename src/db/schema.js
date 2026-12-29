@@ -22,7 +22,8 @@ export const users = pgTable(
   {
     id: uuid("id").primaryKey(),
     fullName: varchar("full_name", { length: 120 }).notNull(),
-    email: varchar("email", { length: 254 }).notNull(),
+    email: varchar("email", { length: 254 }),
+    phone: varchar("phone", { length: 16 }),
     passwordHash: text("password_hash").notNull(),
     role: text("role").notNull(),
     bio: varchar("bio", { length: 2000 }).notNull().default(""),
@@ -36,7 +37,9 @@ export const users = pgTable(
   },
   (table) => [
     uniqueIndex("users_email_unique").on(table.email),
+    uniqueIndex("users_phone_unique").on(table.phone),
     check("users_email_lowercase", sql`${table.email} = lower(${table.email})`),
+    check("users_contact_check", sql`${table.email} is not null or ${table.phone} is not null`),
     check(
       "users_role_check",
       sql`${table.role} in ('client', 'counsellor', 'admin')`,

@@ -4,7 +4,10 @@ import { api } from "../../lib/api";
 import { useState } from "react";
 import { PasswordInput } from "../../components/password-input";
 
+type AuthMethod = "email" | "phone";
+
 const Register = () => {
+  const [method, setMethod] = useState<AuthMethod>("email");
   const [form, setForm] = useState({
     role: "",
     firstName: "",
@@ -40,6 +43,7 @@ const Register = () => {
         form.email,
         form.password,
         form.role,
+        method,
       );
       window.location.href =
         user.role === "counsellor"
@@ -272,17 +276,35 @@ const Register = () => {
                 }
               />
 
-              {/* Email */}
+              <div className="mt-6 flex w-fit rounded-xl bg-white/15 p-1" role="group" aria-label="Registration method">
+                <button
+                  type="button"
+                  onClick={() => setMethod("email")}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold ${method === "email" ? "bg-white text-[#000057]" : "text-white"}`}
+                >
+                  Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMethod("phone")}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold ${method === "phone" ? "bg-white text-[#000057]" : "text-white"}`}
+                >
+                  Phone
+                </button>
+              </div>
+
+              {/* Contact identifier */}
               <label
                 className="text-sm font-bold text-white mt-6"
                 htmlFor="email"
               >
-                Email <span className="text-red-400">*</span>
+                {method === "email" ? "Email" : "Phone number"} <span className="text-red-400">*</span>
               </label>
               <input
-                type="email"
+                type={method === "email" ? "email" : "tel"}
+                autoComplete={method === "email" ? "email" : "tel"}
                 className="h-14 rounded-2xl mt-2 p-3 bg-white text-sm sm:text-base outline-none focus:ring-2 focus:ring-[#1900FF]"
-                placeholder="Enter email"
+                placeholder={method === "email" ? "Enter email" : "+233 20 123 4567"}
                 id="email"
                 value={form.email}
                 onChange={(event) => updateField("email", event.target.value)}

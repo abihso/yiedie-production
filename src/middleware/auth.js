@@ -32,7 +32,7 @@ export function requireAuth(pool) {
     if (!req.session.userId)
       throw new AppError(401, "UNAUTHENTICATED", "Sign in to continue.");
     const { rows } = await pool.query(
-      'SELECT id, full_name AS "fullName", email, role, bio, specialties, avatar_url AS "avatarUrl", created_at AS "createdAt" FROM users WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT id, full_name AS "fullName", email, phone, role, bio, specialties, avatar_url AS "avatarUrl", created_at AS "createdAt" FROM users WHERE id = $1 AND deleted_at IS NULL',
       [req.session.userId],
     );
     if (!rows[0])
