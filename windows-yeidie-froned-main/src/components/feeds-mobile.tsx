@@ -884,7 +884,7 @@ const FeedsMobile = ({
           </form>
         </div>
       )}
-
+      <p className="font-extrabold mt-2" >Discover</p>
     </div>
   );
 };

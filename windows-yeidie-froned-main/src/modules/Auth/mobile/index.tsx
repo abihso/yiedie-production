@@ -38,24 +38,7 @@ const Login = () => {
 
   return (
     <div className="min-h-screen pb-10">
-      <header className="mt-5 flex h-12 items-center justify-between bg-[#F7F7F7] px-4">
-        <button type="button" aria-label="More options">
-          <Icon icon="carbon:overflow-menu-vertical" width="24" height="24" />
-        </button>
-        <div className="flex gap-2">
-          <button type="button" aria-label="Notifications">
-            <Icon
-              icon="material-symbols-light:notifications-outline-sharp"
-              width="24"
-              height="24"
-            />
-          </button>
-          <button type="button" aria-label="Messages">
-            <Icon icon="ant-design:message-outlined" width="24" height="24" />
-          </button>
-        </div>
-      </header>
-
+      
       <div className="flex justify-center">
         <div
           role="tablist"
@@ -168,6 +151,12 @@ const Login = () => {
               {isSubmitting ? "Signing in…" : "Sign in"}
             </button>
           </form>
+          <p className="text-center text-xs mt-3 text-[#01032D]">
+            Don't have an account?
+            <a href="/register" className="font-bold text-[#FEAD01] hover:underline">
+              Register
+            </a>
+          </p>
 
           <div className="my-6 flex items-center gap-3">
             <div className="h-px flex-1 bg-black/30" />
