@@ -69,9 +69,6 @@ const Feeds = () => {
   const [creatingPost, setCreatingPost] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
-  const [sharePostId, setSharePostId] = useState<string | null>(null);
-  const [shareComment, setShareComment] = useState("");
-  const [isSharingPost, setIsSharingPost] = useState(false);
   const [openPostMenu, setOpenPostMenu] = useState<string | null>(null);
   const pendingFollowIds = useRef(new Set<string>());
   const loadingMoreRef = useRef(false);
@@ -675,30 +672,33 @@ const Feeds = () => {
     }
   };
 
-  const handleShare = (postId: string) => {
-    if (!requireAccount()) return;
+  const handleShare = async (postId: string) => {
     setActionError("");
     setActionMessage("");
-    setSharePostId(postId);
-    setShareComment("");
-  };
-
-  const publishShare = async () => {
-    if (!requireAccount()) return;
-    if (!sharePostId || isSharingPost) return;
-    setIsSharingPost(true);
-    setActionError("");
+    const post = posts.find((item) => item.id === postId);
+    const postUrl = new URL(window.location.href);
+    postUrl.hash = `post-${encodeURIComponent(postId)}`;
     try {
-      await api.repostPost(sharePostId, shareComment.trim());
-      await refreshPosts();
-      setActionMessage("Post shared to your feed.");
-      setSharePostId(null);
+      if (navigator.share) {
+        await navigator.share({
+          title: post ? `Post by ${post.authorName}` : "Community post",
+          text: post?.message,
+          url: postUrl.toString(),
+        });
+        setActionMessage("Post shared.");
+        return;
+      }
+      if (!navigator.clipboard || !window.isSecureContext) {
+        setActionError("Sharing is unavailable in this browser. Copy the post link from its menu.");
+        return;
+      }
+      await navigator.clipboard.writeText(postUrl.toString());
+      setActionMessage("Post link copied. You can share it with anyone.");
     } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
       setActionError(
         error instanceof Error ? error.message : "Unable to share this post.",
       );
-    } finally {
-      setIsSharingPost(false);
     }
   };
 
@@ -815,10 +815,6 @@ const Feeds = () => {
       ...(post.topics ?? []).map((topic) => topic.title),
     ].some((value) => value.toLocaleLowerCase().includes(searchTerm));
   });
-  const postToShare = sharePostId
-    ? posts.find((post) => post.id === sharePostId)
-    : undefined;
-
   return (
     <div className="mobile-feeds min-h-screen sm:h-screen flex flex-col p-2 sm:p-4 overflow-y-auto sm:overflow-hidden">
       {authResolved && !currentUser && (
@@ -855,11 +851,7 @@ const Feeds = () => {
           }}
           onLoadMore={() => void loadMorePosts()}
           onLike={(postId) => void handleLikeToggle(postId)}
-          onRepost={(postId) => {
-            const post = posts.find((item) => item.id === postId);
-            if (post?.reposted) void handleRepostToggle(postId);
-            else handleShare(postId);
-          }}
+          onRepost={(postId) => void handleRepostToggle(postId)}
           onSave={(postId) => void handleSaveToggle(postId)}
           onShare={(postId) => void handleShare(postId)}
           expandedComments={expandedComments}
@@ -889,6 +881,10 @@ const Feeds = () => {
           }))}
           loadingSuggestions={loadingUsers}
           onFollowSuggestion={(userId) => handleFollowToggle(userId, false)}
+          topics={availableTopics}
+          onTopicSelect={openTopic}
+          onDiscoverAll={() => navigate("/dashboard/discovery")}
+          onContact={() => navigate("/dashboard/messages")}
         />
       </div>
       <div className="hidden sm:contents">
@@ -1546,11 +1542,7 @@ const Feeds = () => {
                         type="button"
                         aria-label={post.reposted ? "Undo repost" : "Repost"}
                         aria-pressed={post.reposted}
-                        onClick={() =>
-                          post.reposted
-                            ? void handleRepostToggle(post.id)
-                            : handleShare(post.id)
-                        }
+                        onClick={() => void handleRepostToggle(post.id)}
                         className="flex gap-1.5 items-center cursor-pointer group transition-transform duration-200 hover:-translate-y-0.5 active:scale-90"
                       >
                         <RepostIcon
@@ -2016,97 +2008,6 @@ const Feeds = () => {
       </div>
       </div>
       <MobileBottomNav />
-      {sharePostId && postToShare && (
-        <div
-          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 p-3 sm:items-center"
-          onClick={() => setSharePostId(null)}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="share-post-title"
-            className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between border-b pb-3">
-              <h2 id="share-post-title" className="text-lg font-bold text-[#0A0332]">
-                Share to feed
-              </h2>
-              <button
-                type="button"
-                aria-label="Close share dialog"
-                onClick={() => setSharePostId(null)}
-                className="rounded-full px-2 py-1 text-xl text-slate-500 hover:bg-slate-100"
-              >
-                ×
-              </button>
-            </div>
-            <div className="mb-3 flex items-center gap-2">
-              <Avatar className="h-9 w-9">
-                <AvatarImage src={normalizeMediaUrl(currentUser?.avatarUrl)} />
-                <AvatarFallback>
-                  {currentUser?.fullName
-                    ?.split(/\s+/)
-                    .slice(0, 2)
-                    .map((part) => part[0]?.toUpperCase() ?? "")
-                    .join("") || "U"}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-sm font-semibold">{currentUser?.fullName ?? "You"}</p>
-                <p className="text-xs text-slate-500">Sharing to your feed</p>
-              </div>
-            </div>
-            <textarea
-              autoFocus
-              maxLength={4000}
-              value={shareComment}
-              onChange={(event) => setShareComment(event.target.value)}
-              placeholder="Say something about this..."
-              rows={3}
-              className="mb-3 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#1900FF]"
-            />
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              {postToShare.mediaUrl && (
-                postToShare.mediaType === "video" ? (
-                  <video
-                    src={normalizeMediaUrl(postToShare.mediaUrl)}
-                    controls
-                    className="max-h-56 w-full bg-black object-contain"
-                  />
-                ) : (
-                  <img
-                    src={normalizeMediaUrl(postToShare.mediaUrl)}
-                    alt="Shared post preview"
-                    className="max-h-56 w-full object-cover"
-                  />
-                )
-              )}
-              <div className="p-3">
-                <p className="text-xs font-semibold text-slate-700">
-                  {postToShare.authorName} · {postToShare.authorHandle}
-                </p>
-                <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-slate-800">
-                  {postToShare.message}
-                </p>
-              </div>
-            </div>
-            {actionError && (
-              <p role="alert" className="mt-3 text-sm text-red-600">
-                {actionError}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={isSharingPost}
-              onClick={() => void publishShare()}
-              className="mt-4 w-full rounded-xl bg-[#1900FF] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
-            >
-              {isSharingPost ? "Sharing…" : "Share now"}
-            </button>
-          </section>
-        </div>
-      )}
     </div>
   );
 };

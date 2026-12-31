@@ -79,6 +79,10 @@ type FeedsMobileProps = {
   loadingSuggestions?: boolean;
   onFollowSuggestion?: (userId: string) => void | Promise<void>;
   onRemoveSuggestion?: (userId: string) => void;
+  topics?: Topic[];
+  onTopicSelect?: (topic: Topic) => void;
+  onDiscoverAll?: () => void;
+  onContact?: () => void;
 };
 
 const formatCount = (value: number) => {
@@ -126,6 +130,10 @@ const FeedsMobile = ({
   loadingSuggestions = false,
   onFollowSuggestion,
   onRemoveSuggestion,
+  topics = [],
+  onTopicSelect,
+  onDiscoverAll,
+  onContact,
 }: FeedsMobileProps) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [openPostMenu, setOpenPostMenu] = useState<string | null>(null);
@@ -141,6 +149,9 @@ const FeedsMobile = ({
   const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>(
     [],
   );
+  const [sectionPositions, setSectionPositions] = useState([0, 0, 0]);
+  const [showAllVideos, setShowAllVideos] = useState(false);
+  const videosContainerRef = useRef<HTMLDivElement | null>(null);
 
   const dragStart = useRef<{
     pointerId: number;
@@ -157,6 +168,9 @@ const FeedsMobile = ({
     new Map(posts.map((post) => [post.id, post])).values(),
   );
   const mediaPosts = uniquePosts.filter((post) => post.mediaUrl);
+  const videoPosts = uniquePosts.filter(
+    (post) => post.mediaType === "video" && post.mediaUrl,
+  );
 
   const visibleSuggestions = suggestedPeople.filter(
     (person) => !dismissedSuggestions.includes(person.id),
@@ -198,6 +212,98 @@ const FeedsMobile = ({
       firstIndex + Math.floor(Math.random() * (posts.length - firstIndex));
     setSuggestionsAfterPostId(posts[randomIndex].id);
   }, [feedMode, feedSearch, posts[0]?.id]);
+
+  useEffect(() => {
+    const lastPosition = uniquePosts.length;
+    setSectionPositions([
+      Math.floor(Math.random() * (lastPosition + 1)),
+      Math.floor(Math.random() * (lastPosition + 1)),
+      Math.floor(Math.random() * (lastPosition + 1)),
+    ]);
+  }, [feedMode, feedSearch, uniquePosts.length, uniquePosts[0]?.id]);
+
+  useEffect(() => {
+    const container = videosContainerRef.current;
+    if (!container) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const video = entry.target as HTMLVideoElement;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            void video.play().catch(() => undefined);
+          } else {
+            video.pause();
+          }
+        }
+      },
+      { threshold: [0, 0.6, 1] },
+    );
+
+    container.querySelectorAll("video").forEach((video) => observer.observe(video));
+    return () => observer.disconnect();
+  }, [showAllVideos, videoPosts.length, sectionPositions]);
+
+  const discoverSection = (
+    <section className="mt-5" aria-labelledby="mobile-discover-title">
+      <div className="flex items-end justify-between">
+        <h2 id="mobile-discover-title" className="font-extrabold">Discover</h2>
+        <button type="button" onClick={onDiscoverAll} className="text-[10px] font-extrabold text-[#000057] hover:underline">
+          See all
+        </button>
+      </div>
+      <div className="scrollbar-none mt-2 flex gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden">
+        {topics.slice(0, 8).map((topic) => (
+          <button
+            key={topic.slug}
+            type="button"
+            onClick={() => onTopicSelect?.(topic)}
+            className="shrink-0 rounded-full border border-[#ACA9FF] bg-[#aca9ff1e] px-4 py-2 text-[10px] font-bold text-[#000057] hover:bg-[#aca9ff55]"
+          >
+            {topic.title}
+          </button>
+        ))}
+        {topics.length === 0 && <p className="text-xs text-slate-500">Topics will appear here when available.</p>}
+      </div>
+    </section>
+  );
+
+  const adSection = (
+    <section className="mt-5" aria-label="Relationship support">
+      <p className="font-extrabold">Ad</p>
+      <div className="relative">
+        <img src={Images[5]} alt="Relationship support" className="mt-2 h-40 w-full rounded-2xl object-cover" />
+        <div className="absolute top-10 pl-2">
+          <p className="font-extrabold text-white">Help shape your <br /> relationship</p>
+          <button type="button" onClick={onContact} className="mt-2 rounded-full bg-[#FEAD01] px-4 py-2 text-xs font-bold text-white hover:bg-[#e6a500]">
+            Contact us
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+
+  const videosSection = (
+    <section className="mt-5" aria-labelledby="mobile-videos-title">
+      <div className="flex items-end justify-between">
+        <h2 id="mobile-videos-title" className="font-extrabold">Videos</h2>
+        {videoPosts.length > 4 && (
+          <button type="button" onClick={() => setShowAllVideos((value) => !value)} className="text-[10px] font-extrabold text-[#000057] hover:underline">
+            {showAllVideos ? "Show less" : "See all"}
+          </button>
+        )}
+      </div>
+      {videoPosts.length ? (
+        <div ref={videosContainerRef} className="scrollbar-none mt-2 flex gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden">
+          {(showAllVideos ? videoPosts : videoPosts.slice(0, 4)).map((post) => (
+            <a key={post.feedItemId ?? post.id} href={`#${post.repostedBy ? `feed-${encodeURIComponent(post.feedItemId ?? post.id)}` : `post-${encodeURIComponent(post.id)}`}`} className="h-45 w-30 shrink-0 overflow-hidden rounded-2xl border">
+              <video src={post.mediaUrl} muted playsInline loop preload="metadata" aria-label={`Video by ${post.authorName}`} className="h-full w-full rounded-2xl object-cover" />
+            </a>
+          ))}
+        </div>
+      ) : <p className="mt-2 rounded-xl border border-dashed p-3 text-xs text-slate-500">No videos in this feed yet.</p>}
+    </section>
+  );
 
   const peopleSuggestionsSection = (
     <section className="mt-5" aria-labelledby="mobile-people-suggestions-title">
@@ -454,265 +560,287 @@ const FeedsMobile = ({
           {feedSearch ? "No posts match your search." : "No posts yet."}
         </p>
       ) : (
-        posts.map((post) => {
+        <>
+        {posts.map((post, index) => {
           const postAnchorId = post.repostedBy
             ? `feed-${encodeURIComponent(post.feedItemId ?? post.id)}`
             : `post-${encodeURIComponent(post.id)}`;
           return (
             <Fragment key={post.feedItemId ?? post.id}>
+              {sectionPositions[0] === index && discoverSection}
+              {sectionPositions[1] === index && adSection}
+              {sectionPositions[2] === index && videosSection}
               <div
                 id={postAnchorId}
                 className="mt-5 min-h-70 scroll-mt-4 rounded-2xl border p-2"
               >
-              {post.repostedBy && (
-                <div className="mb-2 flex items-center gap-2 px-2 text-xs font-semibold text-slate-600">
-                  <Avatar className="h-7 w-7">
-                    <AvatarImage
-                      src={normalizeMediaUrl(post.repostedBy.avatarUrl)}
-                      alt={`${post.repostedBy.fullName} profile picture`}
-                    />
-                    <AvatarFallback>{initials(post.repostedBy.fullName)}</AvatarFallback>
-                  </Avatar>
-                  <Icon icon="hugeicons:repost" className="h-4 w-4" />
-                  <span>
-                    {post.repostedBy.fullName} reposted · {post.createdAt}
-                  </span>
-                </div>
-              )}
-              {post.shareComment && (
-                <p className="mb-2 px-2 text-sm whitespace-pre-wrap">
-                  {post.shareComment}
-                </p>
-              )}
-              <div
-                className={
-                  post.repostedBy
-                    ? "mt-2 rounded-xl border border-slate-200 bg-white p-2"
-                    : ""
-                }
-              >
-              <div className="flex items-center justify-between">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Avatar className="h-10 w-10 shrink-0">
-                    <AvatarImage
-                      src={normalizeMediaUrl(post.authorAvatarUrl)}
-                    />
-                    <AvatarFallback>{initials(post.authorName)}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs">
-                      {post.authorName}{" "}
-                      <span className="text-[#FF9001]">
-                        {post.repostedBy
-                          ? post.originalCreatedAt ?? post.createdAt
-                          : post.createdAt}
-                      </span>
-                    </p>
-                    <p className="text-xs">{post.authorHandle}</p>
+                {post.repostedBy && (
+                  <div className="mb-2 flex items-center gap-2 px-2 text-xs font-semibold text-slate-600">
+                    <Avatar className="h-7 w-7">
+                      <AvatarImage
+                        src={normalizeMediaUrl(post.repostedBy.avatarUrl)}
+                        alt={`${post.repostedBy.fullName} profile picture`}
+                      />
+                      <AvatarFallback>
+                        {initials(post.repostedBy.fullName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <Icon icon="hugeicons:repost" className="h-4 w-4" />
+                    <span>
+                      {post.repostedBy.fullName} reposted · {post.createdAt}
+                    </span>
                   </div>
-                </div>
-                <div className="relative" data-post-menu-root>
-                  <button
-                    type="button"
-                    aria-label="Post actions"
-                    onClick={() =>
-                      setOpenPostMenu((current) =>
-                        current === post.id ? null : post.id,
-                      )
-                    }
-                  >
-                    <Icon
-                      icon="bi:three-dots"
-                      className="h-6 w-6 font-extrabold text-[#000057]"
-                    />
-                  </button>
-                  {openPostMenu === post.id && (
-                    <div className="absolute right-0 z-10 mt-1 flex min-w-32 flex-col rounded-xl border bg-white p-1 shadow-lg">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenPostMenu(null);
-                          onSave(post.id);
-                        }}
-                        className="rounded-lg px-3 py-2 text-left text-xs"
-                      >
-                        {post.saved ? "Remove saved" : "Save post"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenPostMenu(null);
-                          onShare(post.id);
-                        }}
-                        className="rounded-lg px-3 py-2 text-left text-xs"
-                      >
-                        Share post
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-2 ml-12">
-                {post.topics && post.topics.length > 0 && (
-                  <p className="mb-1 text-xs text-[#000057]">
-                    {post.topics.map((topic) => `#${topic.title}`).join(" ")}
+                )}
+                {post.shareComment && (
+                  <p className="mb-2 px-2 text-sm whitespace-pre-wrap">
+                    {post.shareComment}
                   </p>
                 )}
-                <p className="text-xs font-light whitespace-pre-wrap">
-                  {post.message}
-                </p>
-                {post.mediaUrl && post.mediaType === "video" ? (
-                  <video
-                    src={post.mediaUrl}
-                    controls
-                    className="mt-2 h-40 w-full rounded-2xl object-cover"
-                  />
-                ) : post.mediaUrl ? (
-                  <img
-                    src={post.mediaUrl}
-                    alt="Post media"
-                    className="mt-2 h-40 w-full rounded-2xl object-cover"
-                  />
-                ) : null}
-
-                <div className="mt-2 flex items-center justify-between py-3 pr-5">
-                  <button
-                    type="button"
-                    aria-label={post.liked ? "Unlike post" : "Like post"}
-                    aria-pressed={post.liked}
-                    onClick={() => onLike(post.id)}
-                    className={`flex items-center gap-1 ${
-                      post.liked ? "text-red-500" : "text-[#757575]"
-                    }`}
-                  >
-                    <Icon
-                      icon="flat-color-icons:like"
-                      className="h-5 w-5 font-bold"
-                    />
-                    <p className="text-[10px] font-bold">
-                      {formatCount(post.likes)}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    aria-expanded={Boolean(expandedComments[post.id])}
-                    onClick={() => onToggleComments(post.id)}
-                    className="flex items-center gap-1 text-[#757575]"
-                  >
-                    <Icon
-                      icon="iconamoon:comment"
-                      className="h-5 w-5 font-bold"
-                    />
-                    <p className="text-[10px] font-bold">
-                      {formatCount(post.comments.length)}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={post.reposted ? "Undo repost" : "Repost"}
-                    aria-pressed={post.reposted}
-                    onClick={() => onRepost(post.id)}
-                    className={`flex items-center gap-1 ${
-                      post.reposted ? "text-green-600" : "text-[#757575]"
-                    }`}
-                  >
-                    <Icon
-                      icon="hugeicons:repost"
-                      className="h-5 w-5 font-bold"
-                    />
-                    <p className="text-[10px] font-bold">
-                      {formatCount(post.reposts)}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={post.saved ? "Remove saved post" : "Save post"}
-                    aria-pressed={post.saved}
-                    onClick={() => onSave(post.id)}
-                    className={`flex items-center gap-1 ${
-                      post.saved ? "text-amber-500" : "text-[#757575]"
-                    }`}
-                  >
-                    <Icon
-                      icon="reicon:save-add"
-                      className="h-5 w-5 font-bold"
-                    />
-                    <p className="text-[10px] font-bold">
-                      {formatCount(post.saves)}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Share post"
-                    onClick={() => onShare(post.id)}
-                    className="flex items-center gap-1 text-[#757575]"
-                  >
-                    <Icon
-                      icon="basil:share-outline"
-                      className="h-5 w-5 font-bold"
-                    />
-                    <p className="text-[10px] font-bold">Share</p>
-                  </button>
-                </div>
-
-                {expandedComments[post.id] && (
-                  <div className="space-y-2 border-t pt-2">
-                    {post.comments.map((comment) => (
-                      <div key={comment.id} className="flex items-start gap-2">
-                        <Avatar className="h-7 w-7 shrink-0">
-                          <AvatarImage
-                            src={normalizeMediaUrl(comment.authorAvatarUrl)}
-                          />
-                          <AvatarFallback className="text-[9px]">
-                            {initials(comment.authorName)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="text-[10px] font-semibold">
-                            {comment.authorName}
-                          </p>
-                          <p className="text-xs wrap-break-word whitespace-pre-wrap">
-                            {comment.body}
-                          </p>
-                        </div>
+                <div
+                  className={
+                    post.repostedBy
+                      ? "mt-2 rounded-xl border border-slate-200 bg-white p-2"
+                      : ""
+                  }
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar className="h-10 w-10 shrink-0">
+                        <AvatarImage
+                          src={normalizeMediaUrl(post.authorAvatarUrl)}
+                        />
+                        <AvatarFallback>
+                          {initials(post.authorName)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs">
+                          {post.authorName}{" "}
+                          <span className="text-[#FF9001]">
+                            {post.repostedBy
+                              ? (post.originalCreatedAt ?? post.createdAt)
+                              : post.createdAt}
+                          </span>
+                        </p>
+                        <p className="text-xs">{post.authorHandle}</p>
                       </div>
-                    ))}
-                    {post.comments.length === 0 && (
-                      <p className="text-xs text-slate-500">No comments yet.</p>
-                    )}
-                    <form
-                      className="flex gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        onAddComment(post.id);
-                      }}
-                    >
-                      <input
-                        value={commentDrafts[post.id] ?? ""}
-                        onChange={(event) =>
-                          onCommentDraftChange(post.id, event.target.value)
-                        }
-                        placeholder="Write a comment"
-                        className="h-9 min-w-0 flex-1 rounded-2xl bg-[#f2f2f2] px-3 text-xs outline-none"
-                      />
+                    </div>
+                    <div className="relative" data-post-menu-root>
                       <button
-                        type="submit"
-                        disabled={!commentDrafts[post.id]?.trim()}
-                        className="rounded-2xl bg-[#000057] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                        type="button"
+                        aria-label="Post actions"
+                        onClick={() =>
+                          setOpenPostMenu((current) =>
+                            current === post.id ? null : post.id,
+                          )
+                        }
                       >
-                        Post
+                        <Icon
+                          icon="bi:three-dots"
+                          className="h-6 w-6 font-extrabold text-[#000057]"
+                        />
                       </button>
-                    </form>
+                      {openPostMenu === post.id && (
+                        <div className="absolute right-0 z-10 mt-1 flex min-w-32 flex-col rounded-xl border bg-white p-1 shadow-lg">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenPostMenu(null);
+                              onSave(post.id);
+                            }}
+                            className="rounded-lg px-3 py-2 text-left text-xs"
+                          >
+                            {post.saved ? "Remove saved" : "Save post"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenPostMenu(null);
+                              onShare(post.id);
+                            }}
+                            className="rounded-lg px-3 py-2 text-left text-xs"
+                          >
+                            Share post
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-              </div>
+
+                  <div className="mt-2 ml-12">
+                    {post.topics && post.topics.length > 0 && (
+                      <p className="mb-1 text-xs text-[#000057]">
+                        {post.topics
+                          .map((topic) => `#${topic.title}`)
+                          .join(" ")}
+                      </p>
+                    )}
+                    <p className="text-xs font-light whitespace-pre-wrap">
+                      {post.message}
+                    </p>
+                    {post.mediaUrl && post.mediaType === "video" ? (
+                      <video
+                        src={post.mediaUrl}
+                        controls
+                        className="mt-2 h-40 w-full rounded-2xl object-cover"
+                      />
+                    ) : post.mediaUrl ? (
+                      <img
+                        src={post.mediaUrl}
+                        alt="Post media"
+                        className="mt-2 h-40 w-full rounded-2xl object-cover"
+                      />
+                    ) : null}
+
+                    <div className="mt-2 flex items-center justify-between py-3 pr-5">
+                      <button
+                        type="button"
+                        aria-label={post.liked ? "Unlike post" : "Like post"}
+                        aria-pressed={post.liked}
+                        onClick={() => onLike(post.id)}
+                        className={`flex items-center gap-1 ${
+                          post.liked ? "text-red-500" : "text-[#757575]"
+                        }`}
+                      >
+                        <Icon
+                          icon="flat-color-icons:like"
+                          className="h-5 w-5 font-bold"
+                        />
+                        <p className="text-[10px] font-bold">
+                          {formatCount(post.likes)}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        aria-expanded={Boolean(expandedComments[post.id])}
+                        onClick={() => onToggleComments(post.id)}
+                        className="flex items-center gap-1 text-[#757575]"
+                      >
+                        <Icon
+                          icon="iconamoon:comment"
+                          className="h-5 w-5 font-bold"
+                        />
+                        <p className="text-[10px] font-bold">
+                          {formatCount(post.comments.length)}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={post.reposted ? "Undo repost" : "Repost"}
+                        aria-pressed={post.reposted}
+                        onClick={() => onRepost(post.id)}
+                        className={`flex items-center gap-1 ${
+                          post.reposted ? "text-green-600" : "text-[#757575]"
+                        }`}
+                      >
+                        <Icon
+                          icon="hugeicons:repost"
+                          className="h-5 w-5 font-bold"
+                        />
+                        <p className="text-[10px] font-bold">
+                          {formatCount(post.reposts)}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={
+                          post.saved ? "Remove saved post" : "Save post"
+                        }
+                        aria-pressed={post.saved}
+                        onClick={() => onSave(post.id)}
+                        className={`flex items-center gap-1 ${
+                          post.saved ? "text-amber-500" : "text-[#757575]"
+                        }`}
+                      >
+                        <Icon
+                          icon="reicon:save-add"
+                          className="h-5 w-5 font-bold"
+                        />
+                        <p className="text-[10px] font-bold">
+                          {formatCount(post.saves)}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Share post"
+                        onClick={() => onShare(post.id)}
+                        className="flex items-center gap-1 text-[#757575]"
+                      >
+                        <Icon
+                          icon="basil:share-outline"
+                          className="h-5 w-5 font-bold"
+                        />
+                        <p className="text-[10px] font-bold">Share</p>
+                      </button>
+                    </div>
+
+                    {expandedComments[post.id] && (
+                      <div className="space-y-2 border-t pt-2">
+                        {post.comments.map((comment) => (
+                          <div
+                            key={comment.id}
+                            className="flex items-start gap-2"
+                          >
+                            <Avatar className="h-7 w-7 shrink-0">
+                              <AvatarImage
+                                src={normalizeMediaUrl(comment.authorAvatarUrl)}
+                              />
+                              <AvatarFallback className="text-[9px]">
+                                {initials(comment.authorName)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold">
+                                {comment.authorName}
+                              </p>
+                              <p className="text-xs wrap-break-word whitespace-pre-wrap">
+                                {comment.body}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                        {post.comments.length === 0 && (
+                          <p className="text-xs text-slate-500">
+                            No comments yet.
+                          </p>
+                        )}
+                        <form
+                          className="flex gap-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            onAddComment(post.id);
+                          }}
+                        >
+                          <input
+                            value={commentDrafts[post.id] ?? ""}
+                            onChange={(event) =>
+                              onCommentDraftChange(post.id, event.target.value)
+                            }
+                            placeholder="Write a comment"
+                            className="h-9 min-w-0 flex-1 rounded-2xl bg-[#f2f2f2] px-3 text-xs outline-none"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!commentDrafts[post.id]?.trim()}
+                            className="rounded-2xl bg-[#000057] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                          >
+                            Post
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
               {post.id === suggestionsAfterPostId && peopleSuggestionsSection}
             </Fragment>
           );
         })
+        }
+        {sectionPositions[0] === posts.length && discoverSection}
+        {sectionPositions[1] === posts.length && adSection}
+        {sectionPositions[2] === posts.length && videosSection}
+        </>
       )}
 
       {hasMorePosts && (
@@ -884,7 +1012,6 @@ const FeedsMobile = ({
           </form>
         </div>
       )}
-      <p className="font-extrabold mt-2" >Discover</p>
     </div>
   );
 };
