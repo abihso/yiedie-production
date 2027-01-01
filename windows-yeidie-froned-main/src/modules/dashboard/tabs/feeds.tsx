@@ -93,6 +93,7 @@ const Feeds = () => {
     shareComment?: string;
     repostedBy?: { id: string; fullName: string; avatarUrl?: string | null } | null;
     id: string;
+    authorId: string;
     authorName: string;
     authorAvatarUrl?: string | null;
     authorHandle: string;
@@ -151,6 +152,7 @@ const Feeds = () => {
         repostedBy: post.repostedBy,
         shareComment: post.shareComment,
         id: post.id,
+        authorId: post.author.id,
         topics: post.topics,
         reason: post.reason,
         authorName: post.author?.fullName ?? "Community member",
@@ -212,6 +214,7 @@ const Feeds = () => {
         repostedBy: post.repostedBy,
         shareComment: post.shareComment,
         id: post.id,
+        authorId: post.author.id,
         topics: post.topics,
         reason: post.reason,
         authorName: post.author?.fullName ?? "Community member",
@@ -424,6 +427,50 @@ const Feeds = () => {
     } finally {
       pendingFollowIds.current.delete(personId);
       setPendingFollows([...pendingFollowIds.current]);
+    }
+  };
+
+  const handleReportPost = async (postId: string, reason: string) => {
+    if (!requireAccount()) return;
+    setActionError("");
+    setActionMessage("");
+    try {
+      await api.reportPost(postId, reason);
+      setActionMessage("Thanks. This post was reported for review.");
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Unable to report this post.",
+      );
+    }
+  };
+
+  const handleBlockUser = async (userId: string) => {
+    if (!requireAccount()) return;
+    setActionError("");
+    setActionMessage("");
+    try {
+      await api.blockUser(userId);
+      setActionMessage("This person was blocked.");
+      await refreshPosts();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Unable to block this person.",
+      );
+    }
+  };
+
+  const handleMuteUser = async (userId: string) => {
+    if (!requireAccount()) return;
+    setActionError("");
+    setActionMessage("");
+    try {
+      await api.muteUser(userId);
+      setActionMessage("Posts from this person are now muted.");
+      await refreshPosts();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Unable to mute this person.",
+      );
     }
   };
 
@@ -760,6 +807,7 @@ const Feeds = () => {
 
       const newPost: FeedPost = {
         id: created.post.id,
+        authorId: created.post.author.id,
         topics: created.post.topics,
         authorName: created.post.author.fullName || "You",
         authorHandle: `@${(created.post.author.fullName || "you")
@@ -881,6 +929,9 @@ const Feeds = () => {
           }))}
           loadingSuggestions={loadingUsers}
           onFollowSuggestion={(userId) => handleFollowToggle(userId, false)}
+          onReportPost={handleReportPost}
+          onBlockUser={handleBlockUser}
+          onMuteUser={handleMuteUser}
           topics={availableTopics}
           onTopicSelect={openTopic}
           onDiscoverAll={() => navigate("/dashboard/discovery")}

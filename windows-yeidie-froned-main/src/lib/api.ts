@@ -186,6 +186,22 @@ export type Post = {
   };
 };
 
+export type PostReport = {
+  id: string;
+  postId: string;
+  reason: string;
+  status: "pending" | "dismissed" | "removed";
+  createdAt: string;
+  reporterId: string;
+  reporterName: string;
+  body: string;
+  mediaType?: "image" | "video" | null;
+  mediaUrl?: string | null;
+  moderationStatus: "visible" | "removed";
+  authorId: string;
+  authorName: string;
+};
+
 type ApiErrorResponse = {
   error?: { message?: string };
 };
@@ -530,6 +546,33 @@ export const api = {
     request<{ following: boolean }>(`/users/${userId}/follow`, {
       method: "DELETE",
     }),
+  blockUser: (userId: string) =>
+    request<{ blocked: boolean }>(`/users/${userId}/block`, {
+      method: "POST",
+    }),
+  unblockUser: (userId: string) =>
+    request<{ blocked: boolean }>(`/users/${userId}/block`, {
+      method: "DELETE",
+    }),
+  muteUser: (userId: string) =>
+    request<{ muted: boolean }>(`/users/${userId}/mute`, {
+      method: "POST",
+    }),
+  unmuteUser: (userId: string) =>
+    request<{ muted: boolean }>(`/users/${userId}/mute`, {
+      method: "DELETE",
+    }),
+  reportPost: (postId: string, reason = "") =>
+    request<{ report: { id: string; postId: string; createdAt: string } }>(
+      `/posts/${postId}/report`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+    ),
+  postReports: () => request<{ reports: PostReport[] }>("/admin/post-reports"),
+  reviewPostReport: (reportId: string, action: "dismiss" | "remove") =>
+    request<{ postId: string; status: "dismissed" | "removed" }>(
+      `/admin/post-reports/${reportId}`,
+      { method: "PATCH", body: JSON.stringify({ action }) },
+    ),
   logout: () =>
     request<void>("/auth/logout", { method: "POST" }).then(() => {
       window.dispatchEvent(new Event("yiedie:session-change"));

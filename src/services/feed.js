@@ -70,6 +70,15 @@ export async function listPosts(
         ) pt ON true
        WHERE u.deleted_at IS NULL
          AND activity_user.deleted_at IS NULL
+         AND p.moderation_status = 'visible'
+         AND ($1::uuid IS NULL OR NOT EXISTS (
+           SELECT 1 FROM user_blocks b
+            WHERE b.blocker_id = $1 AND b.blocked_id = p.author_id
+         ))
+         AND ($1::uuid IS NULL OR NOT EXISTS (
+           SELECT 1 FROM user_mutes m
+            WHERE m.muter_id = $1 AND m.muted_id = p.author_id
+         ))
          AND ($2 <> 'following' OR EXISTS (SELECT 1 FROM follows WHERE follower_id = $1 AND following_id = a."activityUserId"))
          AND ($2 <> 'saved' OR (NOT a."isRepost" AND EXISTS (SELECT 1 FROM post_saves WHERE user_id = $1 AND post_id = p.id)))
          AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM post_topics WHERE post_id = p.id AND topic_slug = $3))

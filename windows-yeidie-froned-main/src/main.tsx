@@ -16,6 +16,7 @@ import GroupsCalls from "./modules/dashboard/call-room/groups-call.tsx";
 import Profile from "./modules/Auth/profile.tsx"; 
 import AdminDashboard from "./modules/admin/index.tsx";
 import Saveds from "./modules/admin/saveds.tsx";
+import AdminReports from "./modules/admin/reports.tsx";
 import { CallProvider } from "./features/calls/call-provider.tsx";
 import LoginMobile from "./modules/Auth/mobile/index.tsx";
 import RegisterMobile from "./modules/Auth/mobile/register.tsx";
@@ -56,6 +57,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/dashboard/messages" element={<MessagesRoute />} />
           <Route path="/dashboard/saveds" element={<Saveds />} />
           <Route path="/dashboard/admin" element={<AdminDashboard />} />
+          <Route path="/dashboard/admin/reports" element={<AdminReports />} />
           <Route path="/dashboard/counsellor" element={<AdminDashboard />} />
           <Route path="/callroom/session" element={<CallRoom />} />
           <Route path="/callroom/two-people-call" element={<TwoPeopleCall />} />

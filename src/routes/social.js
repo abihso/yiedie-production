@@ -217,6 +217,130 @@ export function socialRoutes({ pool, io, uploadStorage }) {
     res.json({ following: false });
   });
 
+  router.post("/users/:id/block", async (req, res) => {
+    const targetId = uuid(req.params.id).toLowerCase();
+    if (targetId === req.user.id.toLowerCase()) {
+      throw new AppError(400, "SELF_BLOCK", "You cannot block yourself.");
+    }
+    await assertUserExists(pool, targetId);
+    await pool.query(
+      `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)
+       ON CONFLICT (blocker_id, blocked_id) DO NOTHING`,
+      [req.user.id, targetId],
+    );
+    await pool.query(
+      `DELETE FROM follows
+        WHERE (follower_id = $1 AND following_id = $2)
+           OR (follower_id = $2 AND following_id = $1)`,
+      [req.user.id, targetId],
+    );
+    res.json({ blocked: true });
+  });
+
+  router.delete("/users/:id/block", async (req, res) => {
+    const targetId = uuid(req.params.id).toLowerCase();
+    await pool.query(
+      "DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2",
+      [req.user.id, targetId],
+    );
+    res.json({ blocked: false });
+  });
+
+  router.post("/users/:id/mute", async (req, res) => {
+    const targetId = uuid(req.params.id).toLowerCase();
+    if (targetId === req.user.id.toLowerCase()) {
+      throw new AppError(400, "SELF_MUTE", "You cannot mute yourself.");
+    }
+    await assertUserExists(pool, targetId);
+    await pool.query(
+      `INSERT INTO user_mutes (muter_id, muted_id) VALUES ($1, $2)
+       ON CONFLICT (muter_id, muted_id) DO NOTHING`,
+      [req.user.id, targetId],
+    );
+    res.json({ muted: true });
+  });
+
+  router.delete("/users/:id/mute", async (req, res) => {
+    const targetId = uuid(req.params.id).toLowerCase();
+    await pool.query(
+      "DELETE FROM user_mutes WHERE muter_id = $1 AND muted_id = $2",
+      [req.user.id, targetId],
+    );
+    res.json({ muted: false });
+  });
+
+  router.post("/posts/:id/report", async (req, res) => {
+    const postId = uuid(req.params.id).toLowerCase();
+    const input = validate(
+      Joi.object({ reason: Joi.string().trim().max(1000).default("") }).unknown(false),
+      req.body ?? {},
+    );
+    await assertPostExists(pool, postId);
+    const { rows } = await pool.query(
+      `INSERT INTO post_reports (id, post_id, reporter_id, reason)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (post_id, reporter_id)
+       DO UPDATE SET reason = EXCLUDED.reason, status = 'pending',
+                     reviewed_by = NULL, reviewed_at = NULL, created_at = now()
+       RETURNING id, post_id AS "postId", created_at AS "createdAt"`,
+      [randomUUID(), postId, req.user.id, input.reason],
+    );
+    res.status(201).json({ report: rows[0] });
+  });
+
+  router.get("/admin/post-reports", async (req, res) => {
+    if (req.user.role !== "admin") {
+      throw new AppError(403, "FORBIDDEN", "Only admins can review reports.");
+    }
+    const { rows } = await pool.query(
+      `SELECT r.id, r.post_id AS "postId", r.reason, r.status,
+              r.created_at AS "createdAt",
+              reporter.id AS "reporterId", reporter.full_name AS "reporterName",
+              p.body, p.media_type AS "mediaType", p.media_url AS "mediaUrl",
+              p.moderation_status AS "moderationStatus",
+              author.id AS "authorId", author.full_name AS "authorName"
+         FROM post_reports r
+         JOIN posts p ON p.id = r.post_id
+         JOIN users reporter ON reporter.id = r.reporter_id
+         JOIN users author ON author.id = p.author_id
+        WHERE r.status = 'pending'
+        ORDER BY r.created_at ASC, r.id ASC`,
+    );
+    res.json({ reports: rows });
+  });
+
+  router.patch("/admin/post-reports/:id", async (req, res) => {
+    if (req.user.role !== "admin") {
+      throw new AppError(403, "FORBIDDEN", "Only admins can review reports.");
+    }
+    const reportId = uuid(req.params.id).toLowerCase();
+    const { action } = validate(
+      Joi.object({ action: Joi.string().valid("dismiss", "remove").required() }).unknown(false),
+      req.body,
+    );
+    const { rows } = await pool.query(
+      "SELECT post_id FROM post_reports WHERE id = $1 AND status = 'pending'",
+      [reportId],
+    );
+    if (!rows[0]) {
+      throw new AppError(404, "REPORT_NOT_FOUND", "Pending report not found.");
+    }
+    const postId = rows[0].post_id;
+    if (action === "remove") {
+      await pool.query(
+        "UPDATE posts SET moderation_status = 'removed' WHERE id = $1",
+        [postId],
+      );
+    }
+    await pool.query(
+      `UPDATE post_reports
+          SET status = $2, reviewed_by = $3, reviewed_at = now()
+        WHERE post_id = $1 AND status = 'pending'`,
+      [postId, action === "remove" ? "removed" : "dismissed", req.user.id],
+    );
+    res.json({ postId, status: action === "remove" ? "removed" : "dismissed" });
+  });
+
   // These SQL fragments are fixed by the route definition, never supplied by a user.
   for (const [path, ownerColumn, profileColumn] of [
     ["followers", "following_id", "follower_id"],

@@ -93,6 +93,9 @@ const AdminDashboard = () => {
       { icon: "mynaui:users-group", label: "Counselors" },
       { icon: "vadivam:network", label: "Organisation" },
     ],
+    ...(user?.role === "admin"
+      ? [[{ icon: "bi:flag", label: "Reports", link: "/dashboard/admin/reports" }]]
+      : []),
     [
       {
         icon: "weui:discover-outlined",
@@ -432,6 +435,16 @@ const AdminDashboard = () => {
           onOpenProfile={() => navigate("/profile")}
           onLogout={() => void logout()}
         />
+        {user?.role === "admin" && (
+          <button
+            type="button"
+            onClick={() => navigate("/dashboard/admin/reports")}
+            className="fixed right-4 bottom-20 z-40 flex items-center gap-2 rounded-full bg-[#000057] px-4 py-3 text-sm font-bold text-white shadow-lg"
+          >
+            <Icon icon="bi:flag" className="h-4 w-4" />
+            Review reports
+          </button>
+        )}
       </div>
       <div className="mobile-main-dashboard mobile-dashboard hidden min-h-screen bg-[#f3f7ff] px-3 py-5 sm:px-5 md:block">
       <AnimatePresence>

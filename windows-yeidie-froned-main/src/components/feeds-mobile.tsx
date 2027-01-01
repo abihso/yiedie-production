@@ -15,6 +15,7 @@ export type MobileFeedPost = {
   repostedBy?: { id: string; fullName: string; avatarUrl?: string | null } | null;
   shareComment?: string;
   id: string;
+  authorId: string;
   topics?: Topic[];
   authorName: string;
   authorAvatarUrl?: string | null;
@@ -78,6 +79,9 @@ type FeedsMobileProps = {
   suggestedPeople?: SuggestedPerson[];
   loadingSuggestions?: boolean;
   onFollowSuggestion?: (userId: string) => void | Promise<void>;
+  onReportPost: (postId: string, reason: string) => void | Promise<void>;
+  onBlockUser: (userId: string) => void | Promise<void>;
+  onMuteUser: (userId: string) => void | Promise<void>;
   onRemoveSuggestion?: (userId: string) => void;
   topics?: Topic[];
   onTopicSelect?: (topic: Topic) => void;
@@ -129,6 +133,9 @@ const FeedsMobile = ({
   suggestedPeople = [],
   loadingSuggestions = false,
   onFollowSuggestion,
+  onReportPost,
+  onBlockUser,
+  onMuteUser,
   onRemoveSuggestion,
   topics = [],
   onTopicSelect,
@@ -149,6 +156,12 @@ const FeedsMobile = ({
   const [dismissedSuggestions, setDismissedSuggestions] = useState<string[]>(
     [],
   );
+  const [dismissedPostIds, setDismissedPostIds] = useState<string[]>([]);
+  const [reportingPostId, setReportingPostId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [activeVideoUrl, setActiveVideoUrl] = useState<string | null>(null);
   const [sectionPositions, setSectionPositions] = useState([0, 0, 0]);
   const [showAllVideos, setShowAllVideos] = useState(false);
   const videosContainerRef = useRef<HTMLDivElement | null>(null);
@@ -164,8 +177,9 @@ const FeedsMobile = ({
   } | null>(null);
   const dragged = useRef(false);
   const fabRef = useRef<HTMLButtonElement | null>(null);
+  const visiblePosts = posts.filter((post) => !dismissedPostIds.includes(post.id));
   const uniquePosts = Array.from(
-    new Map(posts.map((post) => [post.id, post])).values(),
+    new Map(visiblePosts.map((post) => [post.id, post])).values(),
   );
   const mediaPosts = uniquePosts.filter((post) => post.mediaUrl);
   const videoPosts = uniquePosts.filter(
@@ -175,6 +189,15 @@ const FeedsMobile = ({
   const visibleSuggestions = suggestedPeople.filter(
     (person) => !dismissedSuggestions.includes(person.id),
   );
+
+  useEffect(() => {
+    if (!activeVideoUrl) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActiveVideoUrl(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [activeVideoUrl]);
 
   useEffect(() => {
     if (submittingPost && postError) {
@@ -296,8 +319,9 @@ const FeedsMobile = ({
       {videoPosts.length ? (
         <div ref={videosContainerRef} className="scrollbar-none mt-2 flex gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden">
           {(showAllVideos ? videoPosts : videoPosts.slice(0, 4)).map((post) => (
-            <a key={post.feedItemId ?? post.id} href={`#${post.repostedBy ? `feed-${encodeURIComponent(post.feedItemId ?? post.id)}` : `post-${encodeURIComponent(post.id)}`}`} className="h-45 w-30 shrink-0 overflow-hidden rounded-2xl border">
+            <a key={post.feedItemId ?? post.id} href={`#${post.repostedBy ? `feed-${encodeURIComponent(post.feedItemId ?? post.id)}` : `post-${encodeURIComponent(post.id)}`}`} onClick={(event) => { event.preventDefault(); setActiveVideoUrl(normalizeMediaUrl(post.mediaUrl) ?? post.mediaUrl ?? null); }} className="relative h-45 w-30 shrink-0 overflow-hidden rounded-2xl border">
               <video src={post.mediaUrl} muted playsInline loop preload="metadata" aria-label={`Video by ${post.authorName}`} className="h-full w-full rounded-2xl object-cover" />
+              <Icon icon="bi:play-circle-fill" className="pointer-events-none absolute top-1/2 left-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg" />
             </a>
           ))}
         </div>
@@ -376,7 +400,7 @@ const FeedsMobile = ({
                         setDismissedSuggestions((previous) => [...previous, person.id]);
                         onRemoveSuggestion?.(person.id);
                       }}
-                      className="rounded-md bg-[#CACACA] px-2 py-1 font-bold text-[#01032D]"
+                      className="flex items-center gap-1 rounded-md bg-[#CACACA] px-2 py-1 font-bold text-[#01032D]"
                     >
                       Remove
                     </button>
@@ -495,6 +519,10 @@ const FeedsMobile = ({
               <a
                 key={post.feedItemId ?? post.id}
                 href={`#${postAnchorId}`}
+                onClick={post.mediaType === "video" ? (event) => {
+                  event.preventDefault();
+                  setActiveVideoUrl(normalizeMediaUrl(post.mediaUrl) ?? post.mediaUrl ?? null);
+                } : undefined}
                 className="relative h-45 w-35 shrink-0 overflow-hidden rounded-2xl border border-[#ACA9FF]"
               >
                 {post.mediaType === "video" ? (
@@ -510,6 +538,9 @@ const FeedsMobile = ({
                     alt={`Post by ${post.authorName}`}
                     className="h-full w-full object-cover"
                   />
+                )}
+                {post.mediaType === "video" && (
+                  <Icon icon="bi:play-circle-fill" className="pointer-events-none absolute top-1/2 left-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg" />
                 )}
                 <div className="absolute top-1 left-1 z-10 h-10 w-10 rounded-full">
                   <Avatar className="h-10 w-10 shrink-0">
@@ -555,13 +586,13 @@ const FeedsMobile = ({
             </div>
           ))}
         </div>
-      ) : posts.length === 0 ? (
+      ) : visiblePosts.length === 0 ? (
         <p className="mt-5 rounded-2xl border p-5 text-center text-sm text-slate-500">
           {feedSearch ? "No posts match your search." : "No posts yet."}
         </p>
       ) : (
         <>
-        {posts.map((post, index) => {
+        {visiblePosts.map((post, index) => {
           const postAnchorId = post.repostedBy
             ? `feed-${encodeURIComponent(post.feedItemId ?? post.id)}`
             : `post-${encodeURIComponent(post.id)}`;
@@ -641,15 +672,34 @@ const FeedsMobile = ({
                         />
                       </button>
                       {openPostMenu === post.id && (
-                        <div className="absolute right-0 z-10 mt-1 flex min-w-32 flex-col rounded-xl border bg-white p-1 shadow-lg">
+                        <div className="absolute right-0 z-10 mt-1 flex min-w-45 flex-col rounded-xl border border-white/50 bg-white/35 p-1 shadow-xl backdrop-blur-xl backdrop-saturate-150">
+                          <button
+                            type="button"
+                            disabled={post.authorId === currentUser?.id}
+                            onClick={() => {
+                              setOpenPostMenu(null);
+                              void onFollowSuggestion?.(post.authorId);
+                            }}
+                            className="flex w-full min-w-0 items-center gap-1 rounded-lg px-3 py-2 text-left text-xs text-[#000057] hover:bg-[#f2f2f2] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Icon
+                              icon="simple-line-icons:user-follow"
+                              className="h-4 w-4 font-extrabold"
+                            />
+                            <span className="shrink-0 whitespace-nowrap">Follow</span>
+                            <span className="min-w-0 flex-1 truncate whitespace-nowrap">
+                              {post.authorHandle}
+                            </span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
                               setOpenPostMenu(null);
                               onSave(post.id);
                             }}
-                            className="rounded-lg px-3 py-2 text-left text-xs"
+                            className="flex items-center gap-1 rounded-lg px-3 py-2 text-left text-xs text-[#000057] hover:bg-[#f2f2f2]"
                           >
+                            <Icon icon="bi:bookmark" className="h-4 w-4 shrink-0" />
                             {post.saved ? "Remove saved" : "Save post"}
                           </button>
                           <button
@@ -658,9 +708,64 @@ const FeedsMobile = ({
                               setOpenPostMenu(null);
                               onShare(post.id);
                             }}
-                            className="rounded-lg px-3 py-2 text-left text-xs"
+                            className="flex items-center gap-1 rounded-lg px-3 py-2 text-left text-xs text-[#000057] hover:bg-[#f2f2f2]"
                           >
+                            <Icon icon="bi:share" className="h-4 w-4 shrink-0" />
                             Share post
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenPostMenu(null);
+                              setDismissedPostIds((current) =>
+                                current.includes(post.id)
+                                  ? current
+                                  : [...current, post.id],
+                              );
+                            }}
+                            className="flex items-center gap-1 rounded-lg px-3 py-2 text-left text-xs text-[#000057] hover:bg-[#f2f2f2]"
+                          >
+                            <Icon icon="bi:dash-circle" className="h-4 w-4 shrink-0" />
+                            Remove from list
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenPostMenu(null);
+                              setReportingPostId(post.id);
+                              setReportReason("");
+                              setReportDetails("");
+                            }}
+                            className="flex items-center gap-1 rounded-lg px-3 py-2 text-left text-xs text-[#000057] hover:bg-[#f2f2f2]"
+                          >
+                            <Icon icon="bi:flag" className="h-4 w-4 shrink-0" />
+                            Report content/post
+                          </button>
+                          <button
+                            type="button"
+                            disabled={post.authorId === currentUser?.id}
+                            onClick={() => {
+                              setOpenPostMenu(null);
+                              void onBlockUser(post.authorId);
+                            }}
+                            className="flex items-center gap-1 rounded-lg px-3 py-2 text-left text-xs text-[#000057] hover:bg-[#f2f2f2]"
+                          >
+                            <Icon icon="bi:person-slash" className="h-4 w-4 shrink-0" />
+                            <span className="shrink-0">Block</span>
+                            <span className="min-w-0 truncate">{post.authorHandle}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={post.authorId === currentUser?.id}
+                            onClick={() => {
+                              setOpenPostMenu(null);
+                              void onMuteUser(post.authorId);
+                            }}
+                            className="flex items-center gap-1 rounded-lg px-3 py-2 text-left text-xs text-[#000057] hover:bg-[#f2f2f2]"
+                          >
+                            <Icon icon="bi:volume-mute" className="h-4 w-4 shrink-0" />
+                            <span className="shrink-0">Mute</span>
+                            <span className="min-w-0 truncate">{post.authorHandle}</span>
                           </button>
                         </div>
                       )}
@@ -679,11 +784,15 @@ const FeedsMobile = ({
                       {post.message}
                     </p>
                     {post.mediaUrl && post.mediaType === "video" ? (
-                      <video
-                        src={post.mediaUrl}
-                        controls
-                        className="mt-2 h-40 w-full rounded-2xl object-cover"
-                      />
+                      <button
+                        type="button"
+                        aria-label={`Watch video by ${post.authorName}`}
+                        onClick={() => setActiveVideoUrl(normalizeMediaUrl(post.mediaUrl) ?? post.mediaUrl ?? null)}
+                        className="relative mt-2 block h-40 w-full overflow-hidden rounded-2xl bg-black"
+                      >
+                        <video src={post.mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                        <Icon icon="bi:play-circle-fill" className="pointer-events-none absolute top-1/2 left-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg" />
+                      </button>
                     ) : post.mediaUrl ? (
                       <img
                         src={post.mediaUrl}
@@ -1010,6 +1119,126 @@ const FeedsMobile = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {activeVideoUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setActiveVideoUrl(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Video player"
+            className="relative w-full max-w-4xl overflow-hidden rounded-2xl bg-black shadow-2xl"
+          >
+            <button
+              type="button"
+              aria-label="Close video"
+              onClick={() => setActiveVideoUrl(null)}
+              className="absolute top-3 right-3 z-10 rounded-full bg-black/60 px-3 py-2 text-xl font-bold text-white hover:bg-black/80"
+            >
+              ×
+            </button>
+            <video
+              src={activeVideoUrl}
+              controls
+              autoPlay
+              playsInline
+              className="max-h-[85vh] w-full bg-black object-contain"
+            />
+          </section>
+        </div>
+      )}
+
+      {reportingPostId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !reportSubmitting) {
+              setReportingPostId(null);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-post-title"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+          >
+            <h2 id="report-post-title" className="text-lg font-bold text-[#000057]">
+              Report post
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Choose the reason that best describes the problem.
+            </p>
+            <div className="mt-4 space-y-2">
+              {[
+                "Spam",
+                "Harassment or bullying",
+                "Hate speech",
+                "Violence or dangerous content",
+                "Sexual content",
+                "False information",
+                "Something else",
+              ].map((reason) => (
+                <label key={reason} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
+                  <input
+                    type="radio"
+                    name="post-report-reason"
+                    value={reason}
+                    checked={reportReason === reason}
+                    onChange={() => setReportReason(reason)}
+                  />
+                  {reason}
+                </label>
+              ))}
+            </div>
+            <label htmlFor="report-post-details" className="mt-3 block text-sm font-semibold text-[#000057]">
+              Add details (optional)
+            </label>
+            <textarea
+              id="report-post-details"
+              maxLength={800}
+              value={reportDetails}
+              onChange={(event) => setReportDetails(event.target.value)}
+              rows={3}
+              className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm outline-none focus:border-[#000057]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={reportSubmitting}
+                onClick={() => setReportingPostId(null)}
+                className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!reportReason || reportSubmitting}
+                onClick={async () => {
+                  if (!reportingPostId || !reportReason || reportSubmitting) return;
+                  setReportSubmitting(true);
+                  try {
+                    const reason = reportDetails.trim()
+                      ? `${reportReason}: ${reportDetails.trim()}`
+                      : reportReason;
+                    await onReportPost(reportingPostId, reason);
+                    setReportingPostId(null);
+                  } finally {
+                    setReportSubmitting(false);
+                  }
+                }}
+                className="rounded-lg bg-[#000057] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {reportSubmitting ? "Submitting…" : "Submit report"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </div>
